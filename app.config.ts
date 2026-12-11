@@ -16,7 +16,7 @@ const config: ExpoConfig = {
     slug: "kinetic",
     owner: "bluejutzu2",
     scheme: "kinetic",
-    version: "0.1.0",
+    version: "0.2.0",
     runtimeVersion: { policy: "appVersion" },
     updates: {
         url: `https://u.expo.dev/${projectId}`,
@@ -39,6 +39,7 @@ const config: ExpoConfig = {
         "expo-router",
         "expo-updates",
         "expo-notifications",
+        "expo-widgets",
         ["expo-splash-screen", { backgroundColor: "#f3f2ee", dark: { backgroundColor: "#0b0b0c" } }],
         [
             "@kingstinct/react-native-healthkit",

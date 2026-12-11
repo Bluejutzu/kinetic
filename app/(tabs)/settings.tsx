@@ -3,11 +3,20 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { Button, Card, Chip, Loading, Notice, Screen, T, styles } from "../../components/ui";
+import { UpdateCard } from "../../components/update-card";
+import { Button, Card, Chip, Loading, Screen, T, Title, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import { equipmentKinds, type Equipment } from "../../convex/lib/model";
 import { equipmentLabels, report } from "../../lib/format";
 import { probeHealthKit, type ProbeResult } from "../../lib/health/probe";
+
+function healthMessage(probe: ProbeResult) {
+    if (probe.ok) return probe.detail;
+    if (probe.detail.includes("entitlement")) {
+        return "This install wasn't given permission to use Apple Health, so iOS blocked it. Everything else works without it.";
+    }
+    return `Apple Health didn't respond (${probe.stage}). Everything else works without it.`;
+}
 
 export default function Settings() {
     const { signOut } = useAuth();
@@ -39,16 +48,11 @@ export default function Settings() {
 
     return (
         <Screen>
-            <T size="display">Settings</T>
-
-            <Notice title="Not medical advice">
-                Kinetic is a personal training log, not a medical device. It can't diagnose anything. If something hurts
-                sharply, keeps getting worse, or you're unsure, see a physio or doctor.
-            </Notice>
+            <Title>Settings</Title>
 
             <Card>
-                <T size="title">Equipment</T>
-                <T size="caption" tone="ink2">
+                <T size="headline">Equipment</T>
+                <T size="subhead" tone="ink2">
                     Suggestions only use what you have. Bodyweight and a wall are always assumed.
                 </T>
                 <View style={styles.wrap}>
@@ -64,19 +68,33 @@ export default function Settings() {
             </Card>
 
             <Card>
-                <T size="title">Apple Health</T>
-                <T size="caption" tone="ink2">
-                    Optional. This checks whether Health works in a sideloaded build. Kinetic works fully without it.
+                <T size="headline">Apple Health</T>
+                <T size="subhead" tone="ink2">
+                    Optional. Checks whether this install can save workouts to Health.
                 </T>
                 {probe ? (
-                    <T tone={probe.ok ? "accent" : "danger"}>
-                        {probe.ok ? probe.detail : `Failed at ${probe.stage}: ${probe.detail}`}
-                    </T>
+                    <View style={{ gap: 2 }}>
+                        <T size="subhead" tone={probe.ok ? "ink" : "danger"}>
+                            {healthMessage(probe)}
+                        </T>
+                        {probe.ok ? null : (
+                            <T size="caption" tone="ink3">
+                                {probe.detail}
+                            </T>
+                        )}
+                    </View>
                 ) : null}
                 <Button label="Test Apple Health" kind="secondary" onPress={() => void runProbe()} busy={probing} />
             </Card>
 
+            <UpdateCard />
+
             <Button label="Sign out" kind="danger" onPress={() => void signOut().catch(report)} />
+
+            <T size="caption" tone="ink3" style={{ textAlign: "center", paddingHorizontal: 8 }}>
+                Kinetic is a personal training log, not a medical device, and can't diagnose anything. If something
+                hurts sharply, keeps getting worse, or you're unsure, see a physio or doctor.
+            </T>
         </Screen>
     );
 }

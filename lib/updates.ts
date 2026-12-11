@@ -9,14 +9,14 @@ export function restartApp() {
     void Updates.reloadAsync().catch(() => undefined);
 }
 
-export async function fetchUpdate() {
-    if (!updatesEnabled()) return false;
+export async function fetchUpdate(): Promise<"new" | "none" | "failed" | "off"> {
+    if (!updatesEnabled()) return "off";
     try {
         const check = await Updates.checkForUpdateAsync();
-        if (!check.isAvailable) return false;
+        if (!check.isAvailable) return "none";
         const fetched = await Updates.fetchUpdateAsync();
-        return fetched.isNew;
+        return fetched.isNew ? "new" : "none";
     } catch {
-        return false;
+        return "failed";
     }
 }

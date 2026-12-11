@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from "convex/react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { Bar, Button, Card, Empty, Loading, Screen, T, styles } from "../../components/ui";
+import { Bar, Button, Card, Empty, Icon, Loading, Screen, T, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import { categoryLabels, difficultyLabels, equipmentLabels, regionName, report, target } from "../../lib/format";
+import { categorySymbols, numerals, radius, space, useCategoryColors, useColors } from "../../lib/theme";
 
 const roleLabels = { primary: "Main", secondary: "Also", stabilizer: "Steadies", mobilized: "Moves" } as const;
 const benefitLabels = {
@@ -22,6 +23,8 @@ export default function ExerciseDetail() {
     const active = useQuery(api.sessions.active);
     const startWith = useMutation(api.sessions.startWith);
     const [busy, setBusy] = useState(false);
+    const colors = useColors();
+    const tints = useCategoryColors();
 
     if (exercise === undefined || active === undefined) return <Loading />;
     if (exercise === null) return <Empty title="Not found" note="This exercise isn't in the library anymore." />;
@@ -30,7 +33,7 @@ export default function ExerciseDetail() {
         setBusy(true);
         try {
             const sessionId = await startWith({ exerciseSlug: slug });
-            router.push(`/session/${sessionId}`);
+            router.push(`/session/${sessionId}?fresh=1`);
         } catch (error) {
             report(error);
         } finally {
@@ -44,42 +47,52 @@ export default function ExerciseDetail() {
         <>
             <Stack.Screen options={{ title: exercise.name }} />
             <Screen header>
-                <T tone="ink2">
-                    {categoryLabels[exercise.category]} · {difficultyLabels[exercise.difficulty]} ·{" "}
-                    {target(exercise.dose, exercise.dose.perSide)}
-                </T>
-                <T tone="ink3" size="caption">
-                    {exercise.equipment.length
-                        ? exercise.equipment.map((item) => equipmentLabels[item]).join(", ")
-                        : "No equipment"}
-                </T>
-
-                <Button
-                    label={active ? "Add to current session" : "Start a session with this"}
-                    onPress={() => void go()}
-                    busy={busy}
-                />
+                <Card style={{ gap: space.md }}>
+                    <View style={styles.row}>
+                        <Icon name={categorySymbols[exercise.category]} size={22} color={tints[exercise.category]} />
+                        <T size="caption" weight="700" style={{ color: tints[exercise.category] }}>
+                            {categoryLabels[exercise.category].toUpperCase()} ·{" "}
+                            {difficultyLabels[exercise.difficulty].toUpperCase()}
+                        </T>
+                    </View>
+                    <T style={[numerals, { fontSize: 34, lineHeight: 40 }]}>
+                        {target(exercise.dose, exercise.dose.perSide)}
+                    </T>
+                    <T size="subhead" tone="ink2">
+                        {exercise.equipment.length
+                            ? exercise.equipment.map((item) => equipmentLabels[item]).join(", ")
+                            : "No equipment needed"}
+                    </T>
+                    <Button
+                        label={active ? "Add to current session" : "Start now"}
+                        icon={active ? "plus" : "play.fill"}
+                        onPress={() => void go()}
+                        busy={busy}
+                    />
+                </Card>
 
                 <Card>
-                    <T size="title">How to</T>
+                    <T size="headline">How to do it</T>
                     {exercise.instructions.map((step, i) => (
-                        <View key={step} style={styles.row}>
-                            <T tone="accent" weight="700">
-                                {i + 1}
-                            </T>
+                        <View key={step} style={[styles.row, { alignItems: "flex-start" }]}>
+                            <View style={[local.step, { backgroundColor: colors.raised }]}>
+                                <T size="caption" weight="700">
+                                    {i + 1}
+                                </T>
+                            </View>
                             <T style={styles.grow}>{step}</T>
                         </View>
                     ))}
                 </Card>
 
                 <Card>
-                    <T size="title">Cues</T>
+                    <T size="headline">Cues</T>
                     {exercise.cues.map((cue) => (
                         <T key={cue} tone="ink2">
                             • {cue}
                         </T>
                     ))}
-                    <T size="title">Common mistakes</T>
+                    <T size="headline">Common mistakes</T>
                     {exercise.mistakes.map((mistake) => (
                         <T key={mistake} tone="ink2">
                             • {mistake}
@@ -88,7 +101,7 @@ export default function ExerciseDetail() {
                 </Card>
 
                 <Card>
-                    <T size="title">Works</T>
+                    <T size="headline">Works</T>
                     {[...exercise.targets]
                         .sort((a, b) => b.loading - a.loading)
                         .map((t) => (
@@ -103,7 +116,7 @@ export default function ExerciseDetail() {
                 </Card>
 
                 <Card>
-                    <T size="title">How it may help</T>
+                    <T size="headline">How it may help</T>
                     {(Object.keys(benefitLabels) as (keyof typeof benefitLabels)[])
                         .filter((key) => scores[key] !== undefined)
                         .map((key) => (
@@ -123,3 +136,14 @@ export default function ExerciseDetail() {
         </>
     );
 }
+
+const local = StyleSheet.create({
+    step: {
+        width: 24,
+        height: 24,
+        borderRadius: radius.pill,
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: -1,
+    },
+});

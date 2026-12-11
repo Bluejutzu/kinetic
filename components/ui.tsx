@@ -1,3 +1,4 @@
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
 import {
     ActivityIndicator,
@@ -12,16 +13,18 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { radius, space, touch, useColors } from "../lib/theme";
+import { numerals, radius, space, touch, type, useColors } from "../lib/theme";
 
 type Tone = "ink" | "ink2" | "ink3" | "accent" | "warn" | "danger" | "onAccent";
-type Size = "caption" | "body" | "title" | "display";
+type Size = "caption" | "subhead" | "body" | "headline" | "title" | "display";
 
 const sizes: Record<Size, TextStyle> = {
-    caption: { fontSize: 13, lineHeight: 18 },
-    body: { fontSize: 16, lineHeight: 22 },
-    title: { fontSize: 20, lineHeight: 26, fontWeight: "600" },
-    display: { fontSize: 32, lineHeight: 38, fontWeight: "700", letterSpacing: -0.5 },
+    caption: type.footnote,
+    subhead: type.subhead,
+    body: type.body,
+    headline: type.headline,
+    title: type.title,
+    display: type.largeTitle,
 };
 
 export function T({
@@ -45,6 +48,12 @@ export function T({
     );
 }
 
+export function Icon({ name, size = 20, color }: { name: SFSymbol; size?: number; color: string }) {
+    return (
+        <SymbolView name={name} size={size} tintColor={color} weight="semibold" style={{ width: size, height: size }} />
+    );
+}
+
 export function Screen({
     children,
     scroll = true,
@@ -56,44 +65,54 @@ export function Screen({
 }) {
     const colors = useColors();
     const insets = useSafeAreaInsets();
-    const padding = {
-        paddingTop: header ? space.lg : insets.top + space.lg,
-        paddingHorizontal: space.lg,
-        paddingBottom: space.xxl + (header ? insets.bottom : 0),
-    };
     if (!scroll) {
+        const padding = {
+            paddingTop: header ? space.sm : insets.top + space.lg,
+            paddingHorizontal: space.lg,
+            paddingBottom: space.xxl + (header ? insets.bottom : 0),
+        };
         return <View style={[styles.grow, padding, { backgroundColor: colors.bg }]}>{children}</View>;
     }
     return (
         <ScrollView
             style={{ backgroundColor: colors.bg }}
-            contentContainerStyle={[padding, styles.stack]}
-            contentInsetAdjustmentBehavior="never"
+            contentContainerStyle={[
+                styles.stack,
+                { paddingTop: header ? space.sm : space.lg, paddingHorizontal: space.lg, paddingBottom: space.xxl },
+            ]}
+            contentInsetAdjustmentBehavior="automatic"
         >
             {children}
         </ScrollView>
     );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-    const colors = useColors();
+export function Title({ children, note }: { children: ReactNode; note?: ReactNode }) {
     return (
-        <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.line }, style]}>
-            {children}
+        <View style={{ gap: 2, marginBottom: space.xs }}>
+            <T size="display">{children}</T>
+            {note ? <T tone="ink2">{note}</T> : null}
         </View>
     );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+    const colors = useColors();
+    return <View style={[styles.card, { backgroundColor: colors.panel }, style]}>{children}</View>;
 }
 
 export function Button({
     label,
     onPress,
     kind = "primary",
+    icon,
     disabled,
     busy,
 }: {
     label: string;
     onPress: () => void;
     kind?: "primary" | "secondary" | "danger";
+    icon?: SFSymbol;
     disabled?: boolean;
     busy?: boolean;
 }) {
@@ -105,6 +124,7 @@ export function Button({
             onPress={onPress}
             disabled={disabled || busy}
             accessibilityRole="button"
+            accessibilityLabel={label}
             style={({ pressed }) => [
                 styles.button,
                 { backgroundColor: background, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
@@ -113,9 +133,12 @@ export function Button({
             {busy ? (
                 <ActivityIndicator color={colors[tone]} />
             ) : (
-                <T tone={tone} weight="600">
-                    {label}
-                </T>
+                <View style={styles.row}>
+                    {icon ? <Icon name={icon} size={18} color={colors[tone]} /> : null}
+                    <T tone={tone} size="headline">
+                        {label}
+                    </T>
+                </View>
             )}
         </Pressable>
     );
@@ -128,15 +151,47 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
             onPress={onPress}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on }}
-            style={[
+            style={({ pressed }) => [
                 styles.chip,
-                { backgroundColor: on ? colors.accent : colors.raised, borderColor: on ? colors.accent : colors.line },
+                { backgroundColor: on ? colors.accent : colors.raised, opacity: pressed ? 0.75 : 1 },
             ]}
         >
-            <T size="caption" tone={on ? "onAccent" : "ink2"} weight="600">
+            <T size="subhead" tone={on ? "onAccent" : "ink"} weight="600">
                 {label}
             </T>
         </Pressable>
+    );
+}
+
+export function Segmented<K extends string>({
+    options,
+    value,
+    onChange,
+}: {
+    options: { key: K; label: string }[];
+    value: K;
+    onChange: (key: K) => void;
+}) {
+    const colors = useColors();
+    return (
+        <View style={[styles.segmented, { backgroundColor: colors.raised }]} accessibilityRole="tablist">
+            {options.map((option) => {
+                const on = option.key === value;
+                return (
+                    <Pressable
+                        key={option.key}
+                        onPress={() => onChange(option.key)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: on }}
+                        style={[styles.segment, on ? { backgroundColor: colors.panel } : null]}
+                    >
+                        <T size="subhead" weight={on ? "600" : "500"} tone={on ? "ink" : "ink2"}>
+                            {option.label}
+                        </T>
+                    </Pressable>
+                );
+            })}
+        </View>
     );
 }
 
@@ -151,13 +206,20 @@ export function Notice({
 }) {
     const colors = useColors();
     return (
-        <View style={[styles.notice, { borderColor: colors[tone], backgroundColor: colors.panel }]}>
-            <T tone={tone} weight="600">
-                {title}
-            </T>
-            <T size="caption" tone="ink2">
-                {children}
-            </T>
+        <View style={[styles.notice, { backgroundColor: colors.panel }]}>
+            <Icon
+                name={tone === "danger" ? "cross.case.fill" : "exclamationmark.triangle.fill"}
+                size={20}
+                color={colors[tone]}
+            />
+            <View style={[styles.grow, { gap: 2 }]}>
+                <T size="headline" tone={tone}>
+                    {title}
+                </T>
+                <T size="subhead" tone="ink2">
+                    {children}
+                </T>
+            </View>
         </View>
     );
 }
@@ -192,28 +254,28 @@ export function Stepper({
     unit?: string;
 }) {
     const colors = useColors();
-    const button = (label: string, next: number) => (
+    const button = (symbol: SFSymbol, label: string, next: number) => (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel={label === "−" ? "Less" : "More"}
+            accessibilityLabel={label}
             onPress={() => onChange(Math.min(max, Math.max(min, next)))}
             style={({ pressed }) => [styles.stepButton, { backgroundColor: colors.raised, opacity: pressed ? 0.7 : 1 }]}
         >
-            <T size="title">{label}</T>
+            <Icon name={symbol} size={22} color={colors.ink} />
         </Pressable>
     );
     return (
         <View style={styles.row}>
-            {button("−", value - step)}
+            {button("minus", "Less", value - step)}
             <View style={[styles.grow, styles.center]}>
-                <T size="display">{value}</T>
+                <T style={[numerals, { fontSize: 40, lineHeight: 46 }]}>{value}</T>
                 {unit ? (
                     <T size="caption" tone="ink3">
                         {unit}
                     </T>
                 ) : null}
             </View>
-            {button("+", value + step)}
+            {button("plus", "More", value + step)}
         </View>
     );
 }
@@ -229,10 +291,14 @@ export function Loading() {
 
 export function Empty({ title, note }: { title: string; note: string }) {
     return (
-        <Card style={styles.empty}>
-            <T size="title">{title}</T>
-            <T tone="ink2">{note}</T>
-        </Card>
+        <View style={styles.empty}>
+            <T size="title" style={{ textAlign: "center" }}>
+                {title}
+            </T>
+            <T tone="ink2" style={{ textAlign: "center" }}>
+                {note}
+            </T>
+        </View>
     );
 }
 
@@ -242,29 +308,43 @@ export const styles = StyleSheet.create({
     stack: { gap: space.lg },
     row: { flexDirection: "row", alignItems: "center", gap: space.sm },
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-    card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.sm },
+    card: { borderRadius: radius.md, padding: space.lg, gap: space.sm, borderCurve: "continuous" },
     button: {
         minHeight: touch,
-        borderRadius: radius.md,
+        borderRadius: radius.pill,
         paddingHorizontal: space.xl,
         alignItems: "center",
         justifyContent: "center",
     },
     chip: {
-        minHeight: 40,
+        minHeight: 36,
         borderRadius: radius.pill,
-        borderWidth: StyleSheet.hairlineWidth,
         paddingHorizontal: space.lg,
         justifyContent: "center",
     },
-    notice: { borderRadius: radius.md, borderLeftWidth: 3, padding: space.md, gap: space.xs },
-    empty: { gap: space.sm, paddingVertical: space.xl },
+    segmented: { flexDirection: "row", borderRadius: radius.sm, padding: 2 },
+    segment: {
+        flex: 1,
+        minHeight: 32,
+        borderRadius: radius.sm - 2,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    notice: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: space.md,
+        borderRadius: radius.md,
+        padding: space.lg,
+        borderCurve: "continuous",
+    },
+    empty: { gap: space.sm, paddingVertical: space.xxl, paddingHorizontal: space.xl, alignItems: "center" },
     bar: { height: 6, borderRadius: radius.pill, overflow: "hidden", flex: 1 },
     barFill: { height: "100%", borderRadius: radius.pill },
     stepButton: {
-        width: touch + 8,
-        height: touch + 8,
-        borderRadius: radius.md,
+        width: touch + 6,
+        height: touch + 6,
+        borderRadius: radius.pill,
         alignItems: "center",
         justifyContent: "center",
     },

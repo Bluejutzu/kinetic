@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { BodyMap } from "../../components/body-map";
 import { Legend } from "../../components/legend";
-import { Button, Card, Chip, Loading, Screen, T, styles } from "../../components/ui";
+import { Button, Card, Loading, Screen, Segmented, T, Title, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { RegionSlug } from "../../convex/lib/model";
 import { regionName } from "../../lib/format";
@@ -37,11 +37,15 @@ export default function Body() {
 
     return (
         <Screen>
-            <T size="display">Body</T>
-            <View style={styles.wrap}>
-                <Chip label="Training load" on={mode === "load"} onPress={() => setMode("load")} />
-                <Chip label="How it feels" on={mode === "feel"} onPress={() => setMode("feel")} />
-            </View>
+            <Title>Body</Title>
+            <Segmented
+                options={[
+                    { key: "load", label: "Training Load" },
+                    { key: "feel", label: "How It Feels" },
+                ]}
+                value={mode}
+                onChange={setMode}
+            />
 
             <BodyMap fills={fills} onPress={open} />
 

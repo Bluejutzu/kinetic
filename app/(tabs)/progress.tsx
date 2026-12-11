@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { signalLabels, signalTones } from "../../components/signal-card";
-import { Card, Empty, Loading, Screen, T, styles } from "../../components/ui";
+import { Card, Empty, Loading, Screen, T, Title, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import { regionName } from "../../lib/format";
 import { space, useColors } from "../../lib/theme";
@@ -28,7 +28,7 @@ export default function Progress() {
 
     return (
         <Screen>
-            <T size="display">Progress</T>
+            <Title>Progress</Title>
             <T size="caption" tone="ink3">
                 Signals line up what you trained with what you logged over the last 5 weeks. They can't show that the
                 training caused the change, and they aren't medical advice.

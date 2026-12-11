@@ -82,7 +82,10 @@ function Gate() {
             <Stack screenOptions={{ headerShown: true, headerBackButtonDisplayMode: "minimal" }}>
                 <Stack.Protected guard={isAuthenticated}>
                     <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    <Stack.Screen name="session/[id]" options={{ gestureEnabled: false }} />
+                    <Stack.Screen
+                        name="session/[id]"
+                        options={{ gestureEnabled: false, headerShown: false, animation: "fade" }}
+                    />
                     <Stack.Screen name="exercise/[slug]" />
                     <Stack.Screen name="summary/[id]" />
                     <Stack.Screen name="history" />

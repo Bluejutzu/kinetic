@@ -60,7 +60,7 @@ export const today = query({
             });
         }
         const exercises = await ctx.db.query("exercises").collect();
-        const names = new Map(exercises.map((e) => [e.slug, e.name]));
+        const bySlug = new Map(exercises.map((e) => [e.slug, e]));
         const plan = suggestSession({
             regions,
             exercises,
@@ -70,7 +70,11 @@ export const today = query({
         });
         return {
             ...plan,
-            items: plan.items.map((item) => ({ ...item, name: names.get(item.exerciseSlug) ?? item.exerciseSlug })),
+            items: plan.items.map((item) => ({
+                ...item,
+                name: bySlug.get(item.exerciseSlug)?.name ?? item.exerciseSlug,
+                category: bySlug.get(item.exerciseSlug)?.category,
+            })),
         };
     },
 });

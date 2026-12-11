@@ -1,16 +1,20 @@
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { Button, Card, Loading, Screen, T, styles } from "../../components/ui";
+import { Button, Card, Icon, Loading, Screen, T, Title, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { clock, regionName, report, target } from "../../lib/format";
+import { categorySymbols, numerals, radius, space, useCategoryColors, useColors } from "../../lib/theme";
 import { useHour, useNow } from "../../lib/use-now";
+import { endWorkout } from "../../lib/workout-activity";
 
 export default function Today() {
     const router = useRouter();
+    const colors = useColors();
+    const tints = useCategoryColors();
     const active = useQuery(api.sessions.active);
     const templates = useQuery(api.templates.list);
     const start = useMutation(api.sessions.start);
@@ -18,6 +22,10 @@ export default function Today() {
     const now = useNow(1000, Boolean(active));
     const hour = useHour();
     const suggestion = useQuery(api.insights.today, active ? "skip" : { now: hour });
+
+    useEffect(() => {
+        if (active === null) endWorkout();
+    }, [active]);
 
     if (active === undefined || templates === undefined) return <Loading />;
 
@@ -36,7 +44,7 @@ export default function Today() {
                     : [];
             const source = templateId ? "template" : key === "suggested" ? "suggested" : "custom";
             const sessionId = await start({ source, templateId, plan });
-            router.push(`/session/${sessionId}`);
+            router.push(`/session/${sessionId}?fresh=1`);
         } catch (error) {
             report(error);
         } finally {
@@ -44,52 +52,76 @@ export default function Today() {
         }
     }
 
+    const today = new Date(hour - 1).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+
     return (
         <Screen>
-            <T size="display">Today</T>
+            <Title note={today}>Today</Title>
 
             {active ? (
-                <Card>
-                    <T size="title">Session in progress</T>
-                    <T tone="ink2">
-                        {clock(now - active.startedAt)} · {active.setCount} sets logged
+                <Card style={local.hero}>
+                    <T size="caption" tone="accent" weight="700">
+                        SESSION IN PROGRESS
                     </T>
-                    <Button label="Resume" onPress={() => router.push(`/session/${active._id}`)} />
+                    <T style={[numerals, local.clock, { color: colors.ink }]}>{clock(now - active.startedAt)}</T>
+                    <T tone="ink2">
+                        {active.setCount} {active.setCount === 1 ? "set" : "sets"} logged
+                    </T>
+                    <Button label="Resume" icon="play.fill" onPress={() => router.push(`/session/${active._id}`)} />
                 </Card>
             ) : (
-                <Card>
+                <Card style={local.hero}>
                     <View style={styles.row}>
-                        <T size="title" style={styles.grow}>
-                            Suggested session
+                        <T size="caption" tone="accent" weight="700" style={styles.grow}>
+                            SUGGESTED FOR YOU
                         </T>
-                        {suggestion?.items.length ? <T tone="ink3">~{suggestion.minutes} min</T> : null}
+                        {suggestion?.items.length ? (
+                            <T size="caption" tone="ink2" weight="600">
+                                About {suggestion.minutes} min
+                            </T>
+                        ) : null}
                     </View>
                     {suggestion === undefined ? (
                         <T tone="ink3">Working it out…</T>
                     ) : suggestion.items.length === 0 ? (
                         <T tone="ink2">Nothing fits your equipment and difficulty. Widen them in Settings.</T>
                     ) : (
-                        suggestion.items.map((item) => (
-                            <Pressable
-                                key={item.exerciseSlug}
-                                accessibilityRole="button"
-                                onPress={() => router.push(`/exercise/${item.exerciseSlug}`)}
-                            >
-                                <View style={styles.row}>
-                                    <T weight="600" style={styles.grow}>
-                                        {item.name}
-                                    </T>
-                                    <T size="caption" tone="ink3">
-                                        {target(item)}
-                                    </T>
-                                </View>
-                                <T size="caption" tone="ink2">
-                                    {item.why === "feel"
-                                        ? `${regionName(item.region)}: logged tension ${item.tension ?? 0}, pain ${item.pain ?? 0}`
-                                        : `${regionName(item.region)}: ${item.load7 > 0 ? "lightly" : "not"} trained this week`}
-                                </T>
-                            </Pressable>
-                        ))
+                        suggestion.items.map((item) => {
+                            const tint = item.category ? tints[item.category] : colors.accent;
+                            return (
+                                <Pressable
+                                    key={item.exerciseSlug}
+                                    accessibilityRole="button"
+                                    onPress={() => router.push(`/exercise/${item.exerciseSlug}`)}
+                                    style={({ pressed }) => [local.item, { opacity: pressed ? 0.6 : 1 }]}
+                                >
+                                    <View style={[local.badge, { backgroundColor: colors.raised }]}>
+                                        <Icon
+                                            name={
+                                                item.category ? categorySymbols[item.category] : "figure.mixed.cardio"
+                                            }
+                                            size={22}
+                                            color={tint}
+                                        />
+                                    </View>
+                                    <View style={styles.grow}>
+                                        <View style={styles.row}>
+                                            <T size="headline" style={styles.grow}>
+                                                {item.name}
+                                            </T>
+                                            <T size="subhead" tone="ink2">
+                                                {target(item)}
+                                            </T>
+                                        </View>
+                                        <T size="caption" tone="ink2">
+                                            {item.why === "feel"
+                                                ? `${regionName(item.region)}: tension ${item.tension ?? 0}, pain ${item.pain ?? 0} last logged`
+                                                : `${regionName(item.region)}: ${item.load7 > 0 ? "lightly" : "not"} trained this week`}
+                                        </T>
+                                    </View>
+                                </Pressable>
+                            );
+                        })
                     )}
                     {suggestion?.skipped.length ? (
                         <T size="caption" tone="danger">
@@ -99,13 +131,14 @@ export default function Today() {
                     ) : null}
                     {suggestion?.items.length ? (
                         <Button
-                            label="Start this session"
+                            label="Start"
+                            icon="play.fill"
                             onPress={() => void begin("suggested")}
                             busy={starting === "suggested"}
                         />
                     ) : null}
                     <Button
-                        label="Start an empty session"
+                        label="Empty session"
                         kind="secondary"
                         onPress={() => void begin("empty")}
                         busy={starting === "empty"}
@@ -113,42 +146,85 @@ export default function Today() {
                 </Card>
             )}
 
-            <View style={styles.row}>
+            <View style={[styles.row, { marginTop: space.sm }]}>
                 <T size="title" style={styles.grow}>
                     Templates
                 </T>
-                <Pressable hitSlop={12} accessibilityRole="button" onPress={() => router.push("/template")}>
+                <Pressable
+                    hitSlop={12}
+                    accessibilityRole="button"
+                    accessibilityLabel="New template"
+                    onPress={() => router.push("/template")}
+                    style={styles.row}
+                >
+                    <Icon name="plus" size={16} color={colors.accent} />
                     <T tone="accent" weight="600">
                         New
                     </T>
                 </Pressable>
             </View>
             {templates.length === 0 ? (
-                <T tone="ink2">Save a set of exercises you repeat, like a knee routine, to start it in one tap.</T>
+                <T tone="ink2">Save exercises you repeat, like a knee routine, and start them in one tap.</T>
             ) : (
-                templates.map((template) => (
-                    <Card key={template._id}>
-                        <Pressable
-                            accessibilityRole="button"
-                            onPress={() => router.push({ pathname: "/template", params: { id: template._id } })}
+                <Card style={local.list}>
+                    {templates.map((template, index) => (
+                        <View
+                            key={template._id}
+                            style={[
+                                local.row,
+                                index > 0 && { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
+                            ]}
                         >
-                            <T weight="600">{template.name}</T>
-                            <T size="caption" tone="ink2">
-                                {template.items.length} exercises · tap to edit
-                            </T>
-                        </Pressable>
-                        <Button
-                            label="Start"
-                            kind="secondary"
-                            disabled={Boolean(active)}
-                            busy={starting === template._id}
-                            onPress={() => void begin(template._id, template._id)}
-                        />
-                    </Card>
-                ))
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityHint="Edit this template"
+                                style={styles.grow}
+                                onPress={() => router.push({ pathname: "/template", params: { id: template._id } })}
+                            >
+                                <T size="headline">{template.name}</T>
+                                <T size="caption" tone="ink2">
+                                    {template.items.length} {template.items.length === 1 ? "exercise" : "exercises"}
+                                </T>
+                            </Pressable>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`Start ${template.name}`}
+                                disabled={Boolean(active) || starting !== null}
+                                onPress={() => void begin(template._id, template._id)}
+                                style={({ pressed }) => [
+                                    local.play,
+                                    { backgroundColor: colors.accent, opacity: active ? 0.4 : pressed ? 0.7 : 1 },
+                                ]}
+                            >
+                                <Icon name="play.fill" size={16} color={colors.onAccent} />
+                            </Pressable>
+                        </View>
+                    ))}
+                </Card>
             )}
 
-            <Button label="History" kind="secondary" onPress={() => router.push("/history")} />
+            <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/history")}
+                style={({ pressed }) => [local.link, { backgroundColor: colors.panel, opacity: pressed ? 0.7 : 1 }]}
+            >
+                <Icon name="clock.arrow.circlepath" size={20} color={colors.ink2} />
+                <T size="headline" style={styles.grow}>
+                    History
+                </T>
+                <Icon name="chevron.right" size={14} color={colors.ink3} />
+            </Pressable>
         </Screen>
     );
 }
+
+const local = StyleSheet.create({
+    hero: { gap: space.md, padding: space.xl },
+    clock: { fontSize: 64, lineHeight: 70 },
+    item: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 52 },
+    badge: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+    list: { paddingVertical: 0, gap: 0 },
+    row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 64, paddingVertical: space.sm },
+    play: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+    link: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, padding: space.lg },
+});

@@ -14,3 +14,7 @@ export function useHour() {
     const now = useNow(60_000);
     return Math.ceil(now / 3_600_000) * 3_600_000;
 }
+
+export function stamp() {
+    return Date.now();
+}

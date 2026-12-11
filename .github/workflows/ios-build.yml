@@ -114,6 +114,20 @@ jobs:
               run: |
                   mkdir Payload
                   cp -R "build/Build/Products/$CONFIGURATION-iphoneos/Kinetic.app" Payload/
+                  # sideloading tools copy entitlements from the existing signature, so ad-hoc sign with them or HealthKit is dropped
+                  find Payload/Kinetic.app/Frameworks -maxdepth 1 -name '*.framework' -exec codesign --force --sign - {} \;
+                  for appex in Payload/Kinetic.app/PlugIns/*.appex; do
+                    [ -e "$appex" ] || continue
+                    name=$(basename "$appex" .appex)
+                    if [ -f "$name/$name.entitlements" ]; then
+                      codesign --force --sign - --entitlements "$name/$name.entitlements" "$appex"
+                    else
+                      codesign --force --sign - "$appex"
+                    fi
+                    codesign -d --entitlements - "$appex"
+                  done
+                  codesign --force --sign - --entitlements Kinetic/Kinetic.entitlements Payload/Kinetic.app
+                  codesign -d --entitlements - Payload/Kinetic.app
                   zip -qry Kinetic.ipa Payload
 
             - name: Upload the ipa
