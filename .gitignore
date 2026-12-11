@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+ios/
+android/
+*.ipa
+.env.local
+.env*.local
+convex/_generated/.cache
+CLAUDE.md
+AGENTS.md

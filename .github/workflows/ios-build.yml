@@ -1,0 +1,125 @@
+name: iOS build
+
+on:
+    workflow_dispatch:
+        inputs:
+            kind:
+                description: What to build
+                type: choice
+                default: release
+                options:
+                    - release
+                    - development
+    push:
+        branches:
+            - main
+        paths-ignore:
+            - convex/**
+            - tests/**
+            - "**.md"
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ios-build-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        name: Build unsigned ipa
+        runs-on: xcode-27
+        timeout-minutes: 45
+        env:
+            EXPO_PUBLIC_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
+            EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+            CONFIGURATION: ${{ inputs.kind == 'development' && 'Debug' || 'Release' }}
+            CCACHE_DIR: ${{ github.workspace }}/.ccache
+            CCACHE_BASEDIR: ${{ github.workspace }}
+            CCACHE_MAXSIZE: 1G
+        steps:
+            - name: Check the app's settings are there
+              run: |
+                  if [ -z "$EXPO_PUBLIC_CONVEX_URL" ] || [ -z "$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY" ]; then
+                    echo "::error::Add EXPO_PUBLIC_CONVEX_URL and EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY as repository variables."
+                    exit 1
+                  fi
+
+            - uses: actions/checkout@v7
+
+            - uses: oven-sh/setup-bun@v2
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Install ccache
+              run: brew install ccache
+              env:
+                  HOMEBREW_NO_AUTO_UPDATE: 1
+
+            - name: Restore downloaded pods
+              uses: actions/cache@v6
+              with:
+                  path: ~/Library/Caches/CocoaPods
+                  key: ios-pods-${{ hashFiles('bun.lock') }}
+                  restore-keys: ios-pods-
+
+            - name: Restore compiled code
+              uses: actions/cache@v6
+              with:
+                  path: .ccache
+                  key: ios-ccache-${{ env.CONFIGURATION }}-${{ github.run_id }}-${{ github.run_attempt }}
+                  restore-keys: ios-ccache-${{ env.CONFIGURATION }}-
+
+            - name: Point the compiler at ccache
+              run: |
+                  for pair in cc:clang cxx:clang++; do
+                    cat > "$RUNNER_TEMP/${pair%%:*}" <<EOF
+                  #!/bin/sh
+                  export CCACHE_DIR="$CCACHE_DIR"
+                  export CCACHE_BASEDIR="$CCACHE_BASEDIR"
+                  export CCACHE_MAXSIZE="$CCACHE_MAXSIZE"
+                  export CCACHE_SLOPPINESS=clang_index_store,file_stat_matches,include_file_ctime,include_file_mtime,ivfsoverlay,pch_defines,modules,system_headers,time_macros
+                  export CCACHE_FILECLONE=true
+                  export CCACHE_DEPEND=true
+                  export CCACHE_INODECACHE=true
+                  exec "$(command -v ccache)" "$(xcrun --find "${pair##*:}")" "\$@"
+                  EOF
+                    chmod +x "$RUNNER_TEMP/${pair%%:*}"
+                  done
+
+            - name: Generate the iOS project
+              run: bunx expo prebuild --platform ios
+
+            - name: Build the app
+              working-directory: ios
+              run: |
+                  xcodebuild \
+                    -workspace Kinetic.xcworkspace \
+                    -scheme Kinetic \
+                    -configuration "$CONFIGURATION" \
+                    -sdk iphoneos \
+                    -destination 'generic/platform=iOS' \
+                    -derivedDataPath build \
+                    CC="$RUNNER_TEMP/cc" \
+                    CXX="$RUNNER_TEMP/cxx" \
+                    CODE_SIGNING_ALLOWED=NO
+
+            - name: Package the ipa
+              working-directory: ios
+              run: |
+                  mkdir Payload
+                  cp -R "build/Build/Products/$CONFIGURATION-iphoneos/Kinetic.app" Payload/
+                  zip -qry Kinetic.ipa Payload
+
+            - name: Upload the ipa
+              uses: actions/upload-artifact@v7
+              with:
+                  name: ${{ inputs.kind == 'development' && 'Kinetic-dev-ipa' || 'Kinetic-ipa' }}
+                  path: ios/Kinetic.ipa
+                  retention-days: 7
+                  if-no-files-found: error
