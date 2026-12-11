@@ -6,16 +6,8 @@ import { View } from "react-native";
 import { Button, Card, Chip, Loading, Notice, Screen, T, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import { equipmentKinds, type Equipment } from "../../convex/lib/model";
+import { equipmentLabels, report } from "../../lib/format";
 import { probeHealthKit, type ProbeResult } from "../../lib/health/probe";
-
-const equipmentLabels: Record<Equipment, string> = {
-    band: "Resistance band",
-    dumbbell: "Dumbbells",
-    kettlebell: "Kettlebell",
-    step: "Step or box",
-    chair: "Sturdy chair",
-    mat: "Mat",
-};
 
 export default function Settings() {
     const { signOut } = useAuth();
@@ -31,13 +23,18 @@ export default function Settings() {
         const equipment = settings.equipment.includes(item)
             ? settings.equipment.filter((e) => e !== item)
             : [...settings.equipment, item];
-        void update({ equipment });
+        void update({ equipment }).catch(report);
     }
 
     async function runProbe() {
         setProbing(true);
-        setProbe(await probeHealthKit());
-        setProbing(false);
+        try {
+            setProbe(await probeHealthKit());
+        } catch (error) {
+            setProbe({ ok: false, stage: "load", detail: error instanceof Error ? error.message : String(error) });
+        } finally {
+            setProbing(false);
+        }
     }
 
     return (
@@ -79,7 +76,7 @@ export default function Settings() {
                 <Button label="Test Apple Health" kind="secondary" onPress={() => void runProbe()} busy={probing} />
             </Card>
 
-            <Button label="Sign out" kind="danger" onPress={() => void signOut()} />
+            <Button label="Sign out" kind="danger" onPress={() => void signOut().catch(report)} />
         </Screen>
     );
 }

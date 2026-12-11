@@ -20,7 +20,8 @@
         "unicorn/consistent-function-scoping": "off",
         "oxc/no-map-spread": "off",
         "promise/always-return": "off",
-        "react/hooks": "off"
+        "react/hooks": "off",
+        "react/no-unstable-nested-components": ["warn", { "allowAsProps": true }]
     },
     "ignorePatterns": ["**/_generated/**", "ios/**", "android/**"]
 }

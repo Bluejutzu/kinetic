@@ -2,7 +2,10 @@ import { Tabs } from "expo-router";
 import { Dumbbell, PersonStanding, Settings, Sun, TrendingUp, type LucideIcon } from "lucide-react-native";
 import type { ColorValue } from "react-native";
 
+import { RouteError } from "../../components/route-error";
 import { useColors } from "../../lib/theme";
+
+export { RouteError as ErrorBoundary };
 
 function icon(Icon: LucideIcon) {
     return ({ color, size }: { color: ColorValue; size: number }) => <Icon color={String(color)} size={size} />;

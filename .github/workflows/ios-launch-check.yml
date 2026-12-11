@@ -1,0 +1,65 @@
+name: iOS launch check
+
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    launch:
+        name: Launch in the simulator
+        runs-on: xcode-27
+        timeout-minutes: 45
+        env:
+            EXPO_PUBLIC_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
+            EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: oven-sh/setup-bun@v2
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Generate the iOS project
+              run: bunx expo prebuild --platform ios
+
+            - name: Build for the simulator
+              working-directory: ios
+              run: |
+                  xcodebuild \
+                    -workspace Kinetic.xcworkspace \
+                    -scheme Kinetic \
+                    -configuration Release \
+                    -sdk iphonesimulator \
+                    -destination 'generic/platform=iOS Simulator' \
+                    -derivedDataPath build
+
+            - name: Launch and collect logs
+              run: |
+                  mkdir -p out
+                  UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+                  xcrun simctl boot "$UDID"
+                  xcrun simctl bootstatus "$UDID" -b
+                  xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/Kinetic.app
+                  xcrun simctl launch --console-pty "$UDID" com.bluejutzu.kinetic > out/console.log 2>&1 &
+                  sleep 40
+                  if xcrun simctl spawn "$UDID" launchctl list | grep -q com.bluejutzu.kinetic; then echo "running" > out/status.txt; else echo "not running" > out/status.txt; fi
+                  cat out/status.txt
+                  xcrun simctl io "$UDID" screenshot out/screen.png || true
+                  xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "Kinetic"' > out/system.log || true
+                  cp ~/Library/Logs/DiagnosticReports/Kinetic* out/ 2>/dev/null || true
+                  tail -n 80 out/console.log || true
+
+            - name: Upload logs
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: launch-check
+                  path: out
+                  retention-days: 7

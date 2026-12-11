@@ -8,6 +8,7 @@ import {
     vDifficulty,
     vEquipment,
     vFeelingTag,
+    vPlanItem,
     vRegion,
 } from "./lib/model";
 
@@ -19,15 +20,7 @@ export default defineSchema({
     templates: defineTable({
         userId: v.string(),
         name: v.string(),
-        items: v.array(
-            v.object({
-                exerciseSlug: v.string(),
-                sets: v.number(),
-                reps: v.optional(v.number()),
-                seconds: v.optional(v.number()),
-                restSeconds: v.number(),
-            }),
-        ),
+        items: v.array(vPlanItem),
         updatedAt: v.number(),
     }).index("by_user", ["userId", "updatedAt"]),
 
@@ -37,7 +30,7 @@ export default defineSchema({
         endedAt: v.optional(v.number()),
         source: v.union(v.literal("template"), v.literal("custom"), v.literal("suggested")),
         templateId: v.optional(v.string()),
-        plannedSlugs: v.array(v.string()),
+        plan: v.array(vPlanItem),
         note: v.optional(v.string()),
         healthKitUuid: v.optional(v.string()),
         healthSyncedAt: v.optional(v.number()),

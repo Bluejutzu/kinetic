@@ -66,6 +66,14 @@ export const vDose = v.object({
     perSide: v.boolean(),
 });
 
+export const vPlanItem = v.object({
+    exerciseSlug: v.string(),
+    sets: v.number(),
+    reps: v.optional(v.number()),
+    seconds: v.optional(v.number()),
+    restSeconds: v.number(),
+});
+
 export const exerciseFields = {
     slug: v.string(),
     name: v.string(),
@@ -95,5 +103,16 @@ export type Exercise = Infer<typeof vExercise>;
 export type RegionSeed = Infer<typeof vRegionSeed>;
 export type Target = Infer<typeof vTarget>;
 export type Difficulty = Infer<typeof vDifficulty>;
+export type PlanItem = Infer<typeof vPlanItem>;
+
+export const limits = {
+    reps: 500,
+    seconds: 3600,
+    weightKg: 500,
+    planItems: 30,
+    name: 60,
+    note: 500,
+    band: 30,
+};
 
 export const painWarningThreshold = 7;

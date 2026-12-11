@@ -11,10 +11,16 @@
 import type * as data_exercises from "../data/exercises.js";
 import type * as data_regions from "../data/regions.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_checks from "../lib/checks.js";
+import type * as lib_insights from "../lib/insights.js";
 import type * as lib_model from "../lib/model.js";
+import type * as lib_owned from "../lib/owned.js";
+import type * as lib_plan from "../lib/plan.js";
 import type * as library from "../library.js";
 import type * as seed from "../seed.js";
+import type * as sessions from "../sessions.js";
 import type * as settings from "../settings.js";
+import type * as templates from "../templates.js";
 
 import type {
   ApiFromModules,
@@ -26,10 +32,16 @@ declare const fullApi: ApiFromModules<{
   "data/exercises": typeof data_exercises;
   "data/regions": typeof data_regions;
   "lib/auth": typeof lib_auth;
+  "lib/checks": typeof lib_checks;
+  "lib/insights": typeof lib_insights;
   "lib/model": typeof lib_model;
+  "lib/owned": typeof lib_owned;
+  "lib/plan": typeof lib_plan;
   library: typeof library;
   seed: typeof seed;
+  sessions: typeof sessions;
   settings: typeof settings;
+  templates: typeof templates;
 }>;
 
 /**

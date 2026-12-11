@@ -45,10 +45,22 @@ export function T({
     );
 }
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({
+    children,
+    scroll = true,
+    header = false,
+}: {
+    children: ReactNode;
+    scroll?: boolean;
+    header?: boolean;
+}) {
     const colors = useColors();
     const insets = useSafeAreaInsets();
-    const padding = { paddingTop: insets.top + space.lg, paddingHorizontal: space.lg, paddingBottom: space.xxl };
+    const padding = {
+        paddingTop: header ? space.lg : insets.top + space.lg,
+        paddingHorizontal: space.lg,
+        paddingBottom: space.xxl + (header ? insets.bottom : 0),
+    };
     if (!scroll) {
         return <View style={[styles.grow, padding, { backgroundColor: colors.bg }]}>{children}</View>;
     }
@@ -150,6 +162,62 @@ export function Notice({
     );
 }
 
+export function Bar({ value, tone = "accent" }: { value: number; tone?: "accent" | "warn" | "danger" }) {
+    const colors = useColors();
+    return (
+        <View style={[styles.bar, { backgroundColor: colors.raised }]}>
+            <View
+                style={[
+                    styles.barFill,
+                    { width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, backgroundColor: colors[tone] },
+                ]}
+            />
+        </View>
+    );
+}
+
+export function Stepper({
+    value,
+    onChange,
+    step,
+    min = 1,
+    max,
+    unit,
+}: {
+    value: number;
+    onChange: (value: number) => void;
+    step: number;
+    min?: number;
+    max: number;
+    unit?: string;
+}) {
+    const colors = useColors();
+    const button = (label: string, next: number) => (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label === "−" ? "Less" : "More"}
+            onPress={() => onChange(Math.min(max, Math.max(min, next)))}
+            style={({ pressed }) => [styles.stepButton, { backgroundColor: colors.raised, opacity: pressed ? 0.7 : 1 }]}
+        >
+            <T size="title">{label}</T>
+        </Pressable>
+    );
+    return (
+        <View style={styles.row}>
+            {button("−", value - step)}
+            <View style={[styles.grow, styles.center]}>
+                <T size="display">{value}</T>
+                {unit ? (
+                    <T size="caption" tone="ink3">
+                        {unit}
+                    </T>
+                ) : null}
+            </View>
+            {button("+", value + step)}
+        </View>
+    );
+}
+
 export function Loading() {
     const colors = useColors();
     return (
@@ -191,4 +259,13 @@ export const styles = StyleSheet.create({
     },
     notice: { borderRadius: radius.md, borderLeftWidth: 3, padding: space.md, gap: space.xs },
     empty: { gap: space.sm, paddingVertical: space.xl },
+    bar: { height: 6, borderRadius: radius.pill, overflow: "hidden", flex: 1 },
+    barFill: { height: "100%", borderRadius: radius.pill },
+    stepButton: {
+        width: touch + 8,
+        height: touch + 8,
+        borderRadius: radius.md,
+        alignItems: "center",
+        justifyContent: "center",
+    },
 });

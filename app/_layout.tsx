@@ -4,39 +4,58 @@ import { ConvexReactClient, useConvexAuth } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { maybeCompleteAuthSession } from "expo-web-browser";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { SignIn } from "../components/sign-in";
-import { Loading, styles } from "../components/ui";
+import { RouteError } from "../components/route-error";
+import { Empty, Loading, styles } from "../components/ui";
+import { UpdateBanner } from "../components/update-banner";
+import { safely } from "../lib/safely";
 import { useColors, useScheme } from "../lib/theme";
 
-maybeCompleteAuthSession();
+export { RouteError as ErrorBoundary };
 
-const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!, { logger: false });
+safely(() => maybeCompleteAuthSession());
+
+const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
+const clerkKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
+const convex = convexUrl ? safely(() => new ConvexReactClient(convexUrl, { logger: false })) : undefined;
 
 export default function RootLayout() {
     return (
         <GestureHandlerRootView style={styles.grow}>
             <SafeAreaProvider>
-                <ClerkProvider
-                    publishableKey={process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!}
-                    tokenCache={tokenCache}
-                    telemetry={false}
-                >
-                    <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-                        <Themed>
-                            <Gate />
-                        </Themed>
-                    </ConvexProviderWithClerk>
-                </ClerkProvider>
+                <Themed>
+                    {convex && clerkKey ? (
+                        <ClerkProvider publishableKey={clerkKey} tokenCache={tokenCache} telemetry={false}>
+                            <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+                                <Gate />
+                            </ConvexProviderWithClerk>
+                        </ClerkProvider>
+                    ) : (
+                        <Misconfigured />
+                    )}
+                </Themed>
             </SafeAreaProvider>
         </GestureHandlerRootView>
     );
 }
 
-function Themed({ children }: { children: React.ReactNode }) {
+function Misconfigured() {
+    const colors = useColors();
+    return (
+        <View style={[styles.grow, { backgroundColor: colors.bg, paddingTop: 80, paddingHorizontal: 16 }]}>
+            <Empty
+                title="Kinetic isn't set up"
+                note="This build is missing its Convex or Clerk settings. Rebuild it with both repository variables set."
+            />
+        </View>
+    );
+}
+
+function Themed({ children }: { children: ReactNode }) {
     const colors = useColors();
     const dark = useScheme() === "dark";
     const theme = useMemo(() => {
@@ -58,11 +77,28 @@ function Themed({ children }: { children: React.ReactNode }) {
 
 function Gate() {
     const { isLoading, isAuthenticated } = useConvexAuth();
-    if (isLoading) return <Loading />;
-    if (!isAuthenticated) return <SignIn />;
     return (
-        <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-        </Stack>
+        <View style={styles.grow}>
+            <Stack screenOptions={{ headerShown: true, headerBackButtonDisplayMode: "minimal" }}>
+                <Stack.Protected guard={isAuthenticated}>
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen name="session/[id]" options={{ gestureEnabled: false }} />
+                    <Stack.Screen name="exercise/[slug]" />
+                    <Stack.Screen name="summary/[id]" />
+                    <Stack.Screen name="history" />
+                    <Stack.Screen name="template" />
+                </Stack.Protected>
+                <Stack.Protected guard={!isAuthenticated}>
+                    <Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} />
+                </Stack.Protected>
+                <Stack.Screen name="callback" options={{ headerShown: false }} />
+            </Stack>
+            {isLoading && (
+                <View style={StyleSheet.absoluteFill}>
+                    <Loading />
+                </View>
+            )}
+            <UpdateBanner />
+        </View>
     );
 }
