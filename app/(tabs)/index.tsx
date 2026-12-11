@@ -6,8 +6,8 @@ import { Pressable, View } from "react-native";
 import { Button, Card, Loading, Screen, T, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { clock, report } from "../../lib/format";
-import { useNow } from "../../lib/use-now";
+import { clock, regionName, report, target } from "../../lib/format";
+import { useHour, useNow } from "../../lib/use-now";
 
 export default function Today() {
     const router = useRouter();
@@ -16,13 +16,26 @@ export default function Today() {
     const start = useMutation(api.sessions.start);
     const [starting, setStarting] = useState<string | null>(null);
     const now = useNow(1000, Boolean(active));
+    const hour = useHour();
+    const suggestion = useQuery(api.insights.today, active ? "skip" : { now: hour });
 
     if (active === undefined || templates === undefined) return <Loading />;
 
     async function begin(key: string, templateId?: Id<"templates">) {
         setStarting(key);
         try {
-            const sessionId = await start({ source: templateId ? "template" : "custom", templateId, plan: [] });
+            const plan =
+                key === "suggested" && suggestion
+                    ? suggestion.items.map(({ exerciseSlug, sets, reps, seconds, restSeconds }) => ({
+                          exerciseSlug,
+                          sets,
+                          restSeconds,
+                          ...(reps !== undefined && { reps }),
+                          ...(seconds !== undefined && { seconds }),
+                      }))
+                    : [];
+            const source = templateId ? "template" : key === "suggested" ? "suggested" : "custom";
+            const sessionId = await start({ source, templateId, plan });
             router.push(`/session/${sessionId}`);
         } catch (error) {
             report(error);
@@ -45,10 +58,55 @@ export default function Today() {
                 </Card>
             ) : (
                 <Card>
-                    <T size="title">Suggested session</T>
-                    <T tone="ink2">Suggestions arrive once there's some history to work from.</T>
+                    <View style={styles.row}>
+                        <T size="title" style={styles.grow}>
+                            Suggested session
+                        </T>
+                        {suggestion?.items.length ? <T tone="ink3">~{suggestion.minutes} min</T> : null}
+                    </View>
+                    {suggestion === undefined ? (
+                        <T tone="ink3">Working it out…</T>
+                    ) : suggestion.items.length === 0 ? (
+                        <T tone="ink2">Nothing fits your equipment and difficulty. Widen them in Settings.</T>
+                    ) : (
+                        suggestion.items.map((item) => (
+                            <Pressable
+                                key={item.exerciseSlug}
+                                accessibilityRole="button"
+                                onPress={() => router.push(`/exercise/${item.exerciseSlug}`)}
+                            >
+                                <View style={styles.row}>
+                                    <T weight="600" style={styles.grow}>
+                                        {item.name}
+                                    </T>
+                                    <T size="caption" tone="ink3">
+                                        {target(item)}
+                                    </T>
+                                </View>
+                                <T size="caption" tone="ink2">
+                                    {item.why === "feel"
+                                        ? `${regionName(item.region)}: logged tension ${item.tension ?? 0}, pain ${item.pain ?? 0}`
+                                        : `${regionName(item.region)}: ${item.load7 > 0 ? "lightly" : "not"} trained this week`}
+                                </T>
+                            </Pressable>
+                        ))
+                    )}
+                    {suggestion?.skipped.length ? (
+                        <T size="caption" tone="danger">
+                            Leaving out {suggestion.skipped.map(regionName).join(", ")} until a physio or doctor has had
+                            a look, or a later log is lower.
+                        </T>
+                    ) : null}
+                    {suggestion?.items.length ? (
+                        <Button
+                            label="Start this session"
+                            onPress={() => void begin("suggested")}
+                            busy={starting === "suggested"}
+                        />
+                    ) : null}
                     <Button
                         label="Start an empty session"
+                        kind="secondary"
                         onPress={() => void begin("empty")}
                         busy={starting === "empty"}
                     />

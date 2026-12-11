@@ -2,6 +2,8 @@ import { useMutation, useQuery } from "convex/react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Alert, Pressable, View } from "react-native";
 
+import { FeelingChart } from "../../components/feeling-chart";
+import { SignalCard } from "../../components/signal-card";
 import { Bar, Button, Card, Empty, Loading, Notice, Screen, T, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
@@ -109,6 +111,18 @@ function Detail({ region }: { region: RegionSlug }) {
 
                 <Button label="Log how it feels" onPress={() => router.push(`/feel?region=${region}`)} />
 
+                <SignalCard insight={data.insight} />
+
+                <Card>
+                    <T size="title">Over the last 60 days</T>
+                    <FeelingChart
+                        from={data.chart.from}
+                        to={now}
+                        points={data.chart.points}
+                        sessions={data.chart.sessions}
+                    />
+                </Card>
+
                 <Card>
                     <T size="title">Training</T>
                     <View style={styles.row}>
@@ -116,23 +130,24 @@ function Detail({ region }: { region: RegionSlug }) {
                             <T size="caption" tone="ink3">
                                 Load, 7 days
                             </T>
-                            <T size="title">{Math.round(data.load7)}</T>
+                            <T size="title">{Math.round(data.insight.load7)}</T>
                         </View>
                         <View style={styles.grow}>
                             <T size="caption" tone="ink3">
                                 Load, 28 days
                             </T>
-                            <T size="title">{Math.round(data.load28)}</T>
+                            <T size="title">{Math.round(data.insight.load28)}</T>
                         </View>
                         <View style={styles.grow}>
                             <T size="caption" tone="ink3">
-                                Sessions, 4 weeks
+                                Per week
                             </T>
-                            <T size="title">{data.sessions28}</T>
+                            <T size="title">{data.insight.weekly.perWeek.toFixed(1)}</T>
                         </View>
                     </View>
                     <T size="caption" tone="ink3">
-                        Load adds up reps or seconds × how much each exercise works this region × effort.
+                        Sessions each week, newest first: {data.insight.weekly.weeks.join(" · ")}. Load adds up reps or
+                        seconds × how much each exercise works this region × effort.
                     </T>
                 </Card>
 

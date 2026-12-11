@@ -1,37 +1,19 @@
 import { v } from "convex/values";
 
-import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
+import { latestLog, regionInsight, regionTraining, trainingSince } from "./lib/activity";
 import { requireUserId } from "./lib/auth";
 import { dayMs, needsCare, regionLoads } from "./lib/insights";
-import { regionSlugs, vRegion, type RegionSlug } from "./lib/model";
-import { exerciseMap } from "./lib/owned";
+import { regionSlugs, vRegion } from "./lib/model";
 import { settingsFor } from "./settings";
 
-async function setsSince(ctx: QueryCtx, userId: string, since: number) {
-    return await ctx.db
-        .query("sets")
-        .withIndex("by_user_time", (q) => q.eq("userId", userId).gte("completedAt", since))
-        .collect();
-}
-
-async function latestLog(ctx: QueryCtx, userId: string, region: RegionSlug) {
-    return await ctx.db
-        .query("feelingLogs")
-        .withIndex("by_user_region_time", (q) => q.eq("userId", userId).eq("region", region))
-        .order("desc")
-        .first();
-}
+const chartDays = 60;
 
 export const overview = query({
     args: { now: v.number() },
     handler: async (ctx, { now }) => {
         const userId = await requireUserId(ctx);
-        const sets = await setsSince(ctx, userId, now - 7 * dayMs);
-        const exercises = await exerciseMap(
-            ctx,
-            sets.map((s) => s.exerciseSlug),
-        );
+        const { sets, exercises } = await trainingSince(ctx, userId, now - 7 * dayMs);
         const loads = regionLoads(sets, new Map([...exercises].map(([slug, e]) => [slug, e.targets])));
         const regions = [];
         for (const slug of regionSlugs) {
@@ -65,19 +47,20 @@ export const region = query({
             .take(30);
         const care = needsCare(logs[0]);
 
-        const sets = await setsSince(ctx, userId, now - 90 * dayMs);
-        const used = await exerciseMap(
-            ctx,
-            sets.map((s) => s.exerciseSlug),
-        );
-        const touching = sets.filter((s) => used.get(s.exerciseSlug)?.targets.some((t) => t.region === region));
-        const loadSince = (days: number) => {
-            const recent = touching.filter((s) => s.completedAt >= now - days * dayMs);
-            const targets = new Map([...used].map(([slug, e]) => [slug, e.targets]));
-            return regionLoads(recent, targets).get(region) ?? 0;
-        };
-        const sessions28 = new Set(touching.filter((s) => s.completedAt >= now - 28 * dayMs).map((s) => s.sessionId))
-            .size;
+        const training = await trainingSince(ctx, userId, now - chartDays * dayMs);
+        const used = training.exercises;
+        const regionWork = regionTraining(training, region, now);
+        const { touching } = regionWork;
+        const points = await ctx.db
+            .query("feelingLogs")
+            .withIndex("by_user_region_time", (q) =>
+                q
+                    .eq("userId", userId)
+                    .eq("region", region)
+                    .gt("loggedAt", now - chartDays * dayMs),
+            )
+            .collect();
+        const insight = regionInsight(regionWork, points, now);
 
         const counts = new Map<string, number>();
         for (const set of touching) counts.set(set.exerciseSlug, (counts.get(set.exerciseSlug) ?? 0) + 1);
@@ -105,9 +88,12 @@ export const region = query({
         return {
             logs,
             care,
-            load7: loadSince(7),
-            load28: loadSince(28),
-            sessions28,
+            insight,
+            chart: {
+                from: now - chartDays * dayMs,
+                points: points.map(({ loggedAt, pain, tension, strength }) => ({ loggedAt, pain, tension, strength })),
+                sessions: regionWork.sessionTimes,
+            },
             usedExercises,
             suggestions,
         };
