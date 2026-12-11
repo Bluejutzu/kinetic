@@ -1,4 +1,10 @@
-import type { RegionSlug, Target } from "./model";
+import { painWarningThreshold, type RegionSlug, type Target } from "./model";
+
+export const dayMs = 86_400_000;
+
+export function needsCare(log: { pain: number; tags: readonly string[] } | null | undefined) {
+    return !!log && (log.pain >= painWarningThreshold || log.tags.includes("sharp"));
+}
 
 export type LoggedSet = {
     exerciseSlug: string;

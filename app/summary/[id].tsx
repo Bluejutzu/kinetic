@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from "convex/react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { Alert, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 
+import { BodyMap } from "../../components/body-map";
 import { Bar, Button, Card, Loading, Screen, T, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { day, minutes, regionName, report } from "../../lib/format";
+import { loadColor } from "../../lib/heat";
 import { leave } from "../../lib/nav";
 import { Gone } from "../../components/route-error";
 
@@ -14,11 +16,16 @@ export default function Summary() {
     const router = useRouter();
     const data = useQuery(api.sessions.get, { sessionId: id });
     const remove = useMutation(api.sessions.remove);
+    const logged = useQuery(api.feelings.forSession, data ? { sessionId: id } : "skip");
 
     if (data === undefined) return <Loading />;
     if (data === null) return <Gone />;
     const { session, sets, exercises, loads } = data;
-    const top = loads[0]?.load ?? 1;
+    const top = loads[0]?.load || 1;
+    const prompts = loads
+        .filter(({ load }) => load >= top * 0.25)
+        .slice(0, 5)
+        .map(({ region }) => region);
     const lastActivity = session.endedAt ?? Math.max(session.startedAt, ...sets.map((s) => s.completedAt));
     const names = new Map(exercises.map((e) => [e.slug, e.name]));
     const perExercise = [...new Set(sets.map((s) => s.exerciseSlug))].map((slug) => ({
@@ -67,6 +74,13 @@ export default function Summary() {
 
                 <Card>
                     <T size="title">Regions trained</T>
+                    {loads.length ? (
+                        <BodyMap
+                            size={260}
+                            fills={Object.fromEntries(loads.map(({ region, load }) => [region, loadColor(load / top)]))}
+                            onPress={(region) => router.push(`/region/${region}`)}
+                        />
+                    ) : null}
                     {loads.length === 0 ? (
                         <T tone="ink2">No sets logged.</T>
                     ) : (
@@ -78,6 +92,32 @@ export default function Summary() {
                         ))
                     )}
                 </Card>
+
+                {session.endedAt !== undefined && prompts.length ? (
+                    <Card>
+                        <T size="title">How do they feel now?</T>
+                        <T size="caption" tone="ink3">
+                            A quick log now gives later check-ins something to compare against.
+                        </T>
+                        {prompts.map((region) => {
+                            const done = logged?.includes(region) ?? false;
+                            return (
+                                <Pressable
+                                    key={region}
+                                    accessibilityRole="button"
+                                    disabled={done}
+                                    onPress={() => router.push(`/feel?region=${region}&sessionId=${id}`)}
+                                    style={[styles.row, { minHeight: 44 }]}
+                                >
+                                    <T style={styles.grow}>{regionName(region)}</T>
+                                    <T tone={done ? "ink3" : "accent"} weight="600">
+                                        {done ? "Logged" : "Log"}
+                                    </T>
+                                </Pressable>
+                            );
+                        })}
+                    </Card>
+                ) : null}
 
                 <Card>
                     <T size="title">What you did</T>

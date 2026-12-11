@@ -8,8 +8,10 @@
  * @module
  */
 
+import type * as body from "../body.js";
 import type * as data_exercises from "../data/exercises.js";
 import type * as data_regions from "../data/regions.js";
+import type * as feelings from "../feelings.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_checks from "../lib/checks.js";
 import type * as lib_insights from "../lib/insights.js";
@@ -29,8 +31,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  body: typeof body;
   "data/exercises": typeof data_exercises;
   "data/regions": typeof data_regions;
+  feelings: typeof feelings;
   "lib/auth": typeof lib_auth;
   "lib/checks": typeof lib_checks;
   "lib/insights": typeof lib_insights;

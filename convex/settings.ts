@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { vDifficulty, vEquipment, type Difficulty, type Equipment } from "./lib/model";
 
@@ -11,18 +11,19 @@ export const defaults = {
     healthEnabled: false,
 };
 
+export async function settingsFor(ctx: QueryCtx, userId: string) {
+    const stored = await ctx.db
+        .query("userSettings")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique();
+    if (!stored) return { ...defaults, saved: false };
+    const { equipment, maxDifficulty, sessionMinutes, healthEnabled } = stored;
+    return { equipment, maxDifficulty, sessionMinutes, healthEnabled, saved: true };
+}
+
 export const get = query({
     args: {},
-    handler: async (ctx) => {
-        const userId = await requireUserId(ctx);
-        const stored = await ctx.db
-            .query("userSettings")
-            .withIndex("by_user", (q) => q.eq("userId", userId))
-            .unique();
-        if (!stored) return { ...defaults, saved: false };
-        const { equipment, maxDifficulty, sessionMinutes, healthEnabled } = stored;
-        return { equipment, maxDifficulty, sessionMinutes, healthEnabled, saved: true };
-    },
+    handler: async (ctx) => settingsFor(ctx, await requireUserId(ctx)),
 });
 
 export const update = mutation({

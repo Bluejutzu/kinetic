@@ -232,6 +232,11 @@ export const remove = mutation({
             .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
             .collect();
         for (const checkIn of checkIns) await ctx.db.delete(checkIn._id);
+        const logs = await ctx.db
+            .query("feelingLogs")
+            .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+            .collect();
+        for (const log of logs) await ctx.db.patch(log._id, { sessionId: undefined, checkInId: undefined });
         await ctx.db.delete(sessionId);
     },
 });

@@ -87,6 +87,8 @@ function Gate() {
                     <Stack.Screen name="summary/[id]" />
                     <Stack.Screen name="history" />
                     <Stack.Screen name="template" />
+                    <Stack.Screen name="region/[slug]" />
+                    <Stack.Screen name="feel" options={{ presentation: "modal", title: "How it feels" }} />
                 </Stack.Protected>
                 <Stack.Protected guard={!isAuthenticated}>
                     <Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} />

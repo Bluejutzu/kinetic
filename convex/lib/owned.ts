@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 export async function ownedSession(ctx: QueryCtx | MutationCtx, sessionId: Id<"sessions">, userId: string) {
@@ -20,6 +20,15 @@ export async function exerciseBySlug(ctx: QueryCtx | MutationCtx, slug: string) 
         .query("exercises")
         .withIndex("by_slug", (q) => q.eq("slug", slug))
         .unique();
+}
+
+export async function exerciseMap(ctx: QueryCtx | MutationCtx, slugs: Iterable<string>) {
+    const found = new Map<string, Doc<"exercises">>();
+    for (const slug of new Set(slugs)) {
+        const exercise = await exerciseBySlug(ctx, slug);
+        if (exercise) found.set(slug, exercise);
+    }
+    return found;
 }
 
 export async function requireExercises(ctx: QueryCtx | MutationCtx, slugs: string[]) {

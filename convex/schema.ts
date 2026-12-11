@@ -65,7 +65,8 @@ export default defineSchema({
         checkInId: v.optional(v.id("checkIns")),
     })
         .index("by_user_time", ["userId", "loggedAt"])
-        .index("by_user_region_time", ["userId", "region", "loggedAt"]),
+        .index("by_user_region_time", ["userId", "region", "loggedAt"])
+        .index("by_session", ["sessionId"]),
 
     checkIns: defineTable({
         userId: v.string(),
