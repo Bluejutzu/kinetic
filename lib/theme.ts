@@ -13,6 +13,7 @@ const night = {
     ink3: "#8e8e93",
     accent: "#ff9f0a",
     onAccent: "#000000",
+    good: "#30d158",
     warn: "#ffd60a",
     danger: "#ff6961",
 };
@@ -27,6 +28,7 @@ const day: typeof night = {
     ink3: "#6d6d72",
     accent: "#b34a00",
     onAccent: "#ffffff",
+    good: "#1f7a36",
     warn: "#8a6100",
     danger: "#d70015",
 };

@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { safely } from "../lib/safely";
 import { numerals, radius, space, touch, type, useColors } from "../lib/theme";
 
-type Tone = "ink" | "ink2" | "ink3" | "accent" | "warn" | "danger" | "onAccent";
+type Tone = "ink" | "ink2" | "ink3" | "accent" | "good" | "warn" | "danger" | "onAccent";
 type Size = "caption" | "subhead" | "body" | "headline" | "title" | "display";
 
 const sizes: Record<Size, TextStyle> = {

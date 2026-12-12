@@ -28,6 +28,21 @@ Checks (format, lint, typecheck, tests):
 bun run check
 ```
 
+### Design preview in the browser
+
+The real screens also run on the web, on saved data instead of Convex and Clerk. Capture the data from
+your dev deployment once (it fills a `preview-full` user with mock data and leaves `preview-empty` blank):
+
+```powershell
+bun scripts/preview-data.ts
+```
+
+Then start it and open `http://localhost:8082`. Add `?data=empty` to see a new account, `?data=full` to go back.
+
+```powershell
+bunx expo start --web --port 8082
+```
+
 ## Production backend
 
 Deploy the Convex functions, then seed the library there once (and again whenever the library changes):

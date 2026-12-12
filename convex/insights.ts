@@ -34,6 +34,8 @@ export const overview = query({
                 perWeek: insight.weekly.perWeek,
                 load7: insight.load7,
                 logs: insight.trend.recentCount + insight.trend.baselineCount,
+                recent: insight.trend.recent,
+                baseline: insight.trend.baseline,
                 care: needsCare(latest),
             });
         }
