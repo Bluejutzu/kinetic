@@ -1,6 +1,7 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
     ActivityIndicator,
     Pressable,
@@ -8,15 +9,19 @@ import {
     StyleSheet,
     Text,
     View,
+    type PressableProps,
     type StyleProp,
     type TextStyle,
     type ViewStyle,
 } from "react-native";
 import Animated, {
+    createAnimatedComponent,
+    Easing,
     useAnimatedStyle,
     useReducedMotion,
     useSharedValue,
     withRepeat,
+    withSpring,
     withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,6 +40,47 @@ const sizes: Record<Size, TextStyle> = {
     title: type.title,
     display: type.largeTitle,
 };
+
+const Pressing = createAnimatedComponent(Pressable);
+const springy = { damping: 18, stiffness: 320, mass: 0.6 };
+
+export function tap() {
+    void Haptics.selectionAsync().catch(() => undefined);
+}
+
+export function Press({
+    style,
+    scale = 0.97,
+    haptic,
+    onPress,
+    onPressIn,
+    onPressOut,
+    ...props
+}: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; scale?: number; haptic?: boolean }) {
+    const still = useReducedMotion();
+    const down = useSharedValue(0);
+    const animated = useAnimatedStyle(() =>
+        still ? { opacity: 1 - down.get() * 0.3 } : { transform: [{ scale: 1 - down.get() * (1 - scale) }] },
+    );
+    return (
+        <Pressing
+            {...props}
+            onPressIn={(event) => {
+                down.set(withSpring(1, springy));
+                onPressIn?.(event);
+            }}
+            onPressOut={(event) => {
+                down.set(withSpring(0, springy));
+                onPressOut?.(event);
+            }}
+            onPress={(event) => {
+                if (haptic) tap();
+                onPress?.(event);
+            }}
+            style={[style, animated]}
+        />
+    );
+}
 
 export function T({
     children,
@@ -159,15 +205,13 @@ export function Button({
     const background = kind === "primary" ? colors.accent : colors.raised;
     const tone: Tone = kind === "primary" ? "onAccent" : kind === "danger" ? "danger" : "ink";
     return (
-        <Pressable
+        <Press
             onPress={onPress}
+            haptic={kind === "primary"}
             disabled={disabled || busy}
             accessibilityRole="button"
             accessibilityLabel={label}
-            style={({ pressed }) => [
-                styles.button,
-                { backgroundColor: background, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
-            ]}
+            style={[styles.button, { backgroundColor: background, opacity: disabled ? 0.4 : 1 }]}
         >
             {busy ? (
                 <ActivityIndicator color={colors[tone]} />
@@ -179,7 +223,7 @@ export function Button({
                     </T>
                 </View>
             )}
-        </Pressable>
+        </Press>
     );
 }
 
@@ -212,17 +256,44 @@ export function Segmented<K extends string>({
     onChange: (key: K) => void;
 }) {
     const colors = useColors();
+    const still = useReducedMotion();
+    const [width, setWidth] = useState(0);
+    const slot = width ? (width - 4) / options.length : 0;
+    const target =
+        Math.max(
+            0,
+            options.findIndex((option) => option.key === value),
+        ) * slot;
+    const x = useSharedValue(0);
+    const placed = useRef(false);
+    useEffect(() => {
+        if (!slot) return;
+        x.set(placed.current && !still ? withSpring(target, springy) : target);
+        placed.current = true;
+    }, [x, target, slot, still]);
+    const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
     return (
-        <View style={[styles.segmented, { backgroundColor: colors.raised }]} accessibilityRole="tablist">
+        <View
+            style={[styles.segmented, { backgroundColor: colors.raised }]}
+            accessibilityRole="tablist"
+            onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        >
+            <Animated.View
+                pointerEvents="none"
+                style={[styles.thumb, { width: slot, backgroundColor: colors.panel }, thumb]}
+            />
             {options.map((option) => {
                 const on = option.key === value;
                 return (
                     <Pressable
                         key={option.key}
-                        onPress={() => onChange(option.key)}
+                        onPress={() => {
+                            if (!on) tap();
+                            onChange(option.key);
+                        }}
                         accessibilityRole="tab"
                         accessibilityState={{ selected: on }}
-                        style={[styles.segment, on ? { backgroundColor: colors.panel } : null]}
+                        style={styles.segment}
                     >
                         <T size="subhead" weight={on ? "600" : "500"} tone={on ? "ink" : "ink2"}>
                             {option.label}
@@ -263,16 +334,26 @@ export function Notice({
     );
 }
 
-export function Bar({ value, tone = "accent" }: { value: number; tone?: "accent" | "warn" | "danger" }) {
+export function Bar({
+    value,
+    tone = "accent",
+    color,
+}: {
+    value: number;
+    tone?: "accent" | "warn" | "danger";
+    color?: string;
+}) {
     const colors = useColors();
+    const still = useReducedMotion();
+    const share = Math.min(1, Math.max(0, value));
+    const fill = useSharedValue(still ? share : 0);
+    useEffect(() => {
+        fill.set(still ? share : withTiming(share, { duration: 600, easing: Easing.out(Easing.cubic) }));
+    }, [fill, share, still]);
+    const grow = useAnimatedStyle(() => ({ width: `${fill.get() * 100}%` }));
     return (
         <View style={[styles.bar, { backgroundColor: colors.raised }]}>
-            <View
-                style={[
-                    styles.barFill,
-                    { width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, backgroundColor: colors[tone] },
-                ]}
-            />
+            <Animated.View style={[styles.barFill, { backgroundColor: color ?? colors[tone] }, grow]} />
         </View>
     );
 }
@@ -383,6 +464,7 @@ export const styles = StyleSheet.create({
         justifyContent: "center",
     },
     segmented: { flexDirection: "row", borderRadius: radius.sm, padding: 2 },
+    thumb: { position: "absolute", top: 2, bottom: 2, left: 2, borderRadius: radius.sm - 2 },
     segment: {
         flex: 1,
         minHeight: 32,
@@ -399,7 +481,7 @@ export const styles = StyleSheet.create({
         borderCurve: "continuous",
     },
     empty: { gap: space.sm, paddingVertical: space.xxl, paddingHorizontal: space.xl, alignItems: "center" },
-    bar: { height: 6, borderRadius: radius.pill, overflow: "hidden", flex: 1 },
+    bar: { height: 6, borderRadius: radius.pill, overflow: "hidden", flexGrow: 1 },
     barFill: { height: "100%", borderRadius: radius.pill },
     stepButton: {
         width: touch + 6,

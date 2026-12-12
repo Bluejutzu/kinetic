@@ -1,9 +1,19 @@
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import Animated, {
+    FadeIn,
+    useAnimatedStyle,
+    useReducedMotion,
+    useSharedValue,
+    withDelay,
+    withRepeat,
+    withSequence,
+    withTiming,
+} from "react-native-reanimated";
 
-import { Button, Card, Icon, Loading, Screen, T, Title, styles } from "../../components/ui";
+import { Button, Card, Icon, Loading, Press, Screen, T, Title, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { dueNow } from "../../convex/lib/followups";
@@ -11,6 +21,87 @@ import { clock, regionName, report, target } from "../../lib/format";
 import { categorySymbols, numerals, radius, space, useCategoryColors, useColors } from "../../lib/theme";
 import { useHour, useNow } from "../../lib/use-now";
 import { endWorkout } from "../../lib/workout-activity";
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+function Week({ trainedAt, now }: { trainedAt: number[]; now: number }) {
+    const colors = useColors();
+    const still = useReducedMotion();
+    const midnight = new Date(now);
+    midnight.setHours(0, 0, 0, 0);
+    const days = Array.from({ length: 7 }, (_, index) => {
+        const start = midnight.getTime() - (6 - index) * dayMs;
+        return {
+            start,
+            letter: new Date(start).toLocaleDateString(undefined, { weekday: "narrow" }),
+            done: trainedAt.some((time) => time >= start && time < start + dayMs),
+        };
+    });
+    const count = days.filter((day) => day.done).length;
+    return (
+        <Card>
+            <View style={styles.row}>
+                <T size="headline" style={styles.grow}>
+                    Last 7 days
+                </T>
+                <T size="subhead" tone={count ? "accent" : "ink3"} weight="600">
+                    {count ? `Trained ${count} ${count === 1 ? "day" : "days"}` : "No training yet"}
+                </T>
+            </View>
+            <View style={local.week}>
+                {days.map((day, index) => {
+                    const isToday = index === 6;
+                    return (
+                        <View key={day.start} style={local.day}>
+                            <Animated.View
+                                entering={still ? undefined : FadeIn.delay(index * 40).duration(300)}
+                                style={[
+                                    local.dot,
+                                    day.done
+                                        ? { backgroundColor: colors.accent }
+                                        : { borderWidth: 2, borderColor: isToday ? colors.accent : colors.raised },
+                                ]}
+                            >
+                                {day.done ? <Icon name="checkmark" size={14} color={colors.onAccent} /> : null}
+                            </Animated.View>
+                            <T size="caption" tone={isToday ? "ink" : "ink3"} weight={isToday ? "700" : "400"}>
+                                {day.letter}
+                            </T>
+                        </View>
+                    );
+                })}
+            </View>
+        </Card>
+    );
+}
+
+function Bell() {
+    const colors = useColors();
+    const still = useReducedMotion();
+    const turn = useSharedValue(0);
+    useEffect(() => {
+        if (still) return;
+        turn.set(
+            withDelay(
+                400,
+                withRepeat(
+                    withSequence(withTiming(14, { duration: 90 }), withTiming(-14, { duration: 90 })),
+                    3,
+                    false,
+                    () => {
+                        turn.set(withTiming(0, { duration: 90 }));
+                    },
+                ),
+            ),
+        );
+    }, [turn, still]);
+    const swing = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
+    return (
+        <Animated.View style={swing}>
+            <Icon name="bell.badge.fill" size={22} color={colors.accent} />
+        </Animated.View>
+    );
+}
 
 export default function Today() {
     const router = useRouter();
@@ -63,14 +154,10 @@ export default function Today() {
             <Title note={today}>Today</Title>
 
             {due.length ? (
-                <Pressable
-                    accessibilityRole="button"
-                    onPress={() => router.push("/check-in")}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-                >
+                <Press accessibilityRole="button" onPress={() => router.push("/check-in")}>
                     <Card>
                         <View style={styles.row}>
-                            <Icon name="bell.badge.fill" size={22} color={colors.accent} />
+                            <Bell />
                             <View style={styles.grow}>
                                 <T size="caption" tone="accent" weight="700">
                                     {due.length === 1 ? "CHECK-IN DUE" : `${due.length} CHECK-INS DUE`}
@@ -82,8 +169,10 @@ export default function Today() {
                             <Icon name="chevron.right" size={14} color={colors.ink3} />
                         </View>
                     </Card>
-                </Pressable>
+                </Press>
             ) : null}
+
+            {!active && suggestion ? <Week trainedAt={suggestion.trainedAt} now={minute} /> : null}
 
             {active ? (
                 <Card style={local.hero}>
@@ -116,11 +205,11 @@ export default function Today() {
                         suggestion.items.map((item) => {
                             const tint = item.category ? tints[item.category] : colors.accent;
                             return (
-                                <Pressable
+                                <Press
                                     key={item.exerciseSlug}
                                     accessibilityRole="button"
                                     onPress={() => router.push(`/exercise/${item.exerciseSlug}`)}
-                                    style={({ pressed }) => [local.item, { opacity: pressed ? 0.6 : 1 }]}
+                                    style={local.item}
                                 >
                                     <View style={[local.badge, { backgroundColor: colors.raised }]}>
                                         <Icon
@@ -146,7 +235,7 @@ export default function Today() {
                                                 : `${regionName(item.region)}: ${item.load7 > 0 ? "lightly" : "not"} trained this week`}
                                         </T>
                                     </View>
-                                </Pressable>
+                                </Press>
                             );
                         })
                     )}
@@ -173,74 +262,76 @@ export default function Today() {
                 </Card>
             )}
 
-            <View style={[styles.row, { marginTop: space.sm }]}>
-                <T size="title" style={styles.grow}>
-                    Templates
-                </T>
-                <Pressable
-                    hitSlop={12}
-                    accessibilityRole="button"
-                    accessibilityLabel="New template"
-                    onPress={() => router.push("/template")}
-                    style={styles.row}
-                >
-                    <Icon name="plus" size={16} color={colors.accent} />
-                    <T tone="accent" weight="600">
-                        New
-                    </T>
-                </Pressable>
-            </View>
+            <T size="title" style={{ marginTop: space.sm }}>
+                Templates
+            </T>
             {templates.length === 0 ? (
                 <T tone="ink2">Save exercises you repeat, like a knee routine, and start them in one tap.</T>
-            ) : (
-                <Card style={local.list}>
-                    {templates.map((template, index) => (
-                        <View
-                            key={template._id}
-                            style={[
-                                local.row,
-                                index > 0 && { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
-                            ]}
+            ) : null}
+            <Card style={local.list}>
+                {templates.map((template, index) => (
+                    <View
+                        key={template._id}
+                        style={[
+                            local.row,
+                            index > 0 && { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
+                        ]}
+                    >
+                        <Press
+                            accessibilityRole="button"
+                            accessibilityHint="Edit this template"
+                            style={styles.grow}
+                            onPress={() => router.push({ pathname: "/template", params: { id: template._id } })}
                         >
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityHint="Edit this template"
-                                style={styles.grow}
-                                onPress={() => router.push({ pathname: "/template", params: { id: template._id } })}
-                            >
-                                <T size="headline">{template.name}</T>
-                                <T size="caption" tone="ink2">
-                                    {template.items.length} {template.items.length === 1 ? "exercise" : "exercises"}
-                                </T>
-                            </Pressable>
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={`Start ${template.name}`}
-                                disabled={Boolean(active) || starting !== null}
-                                onPress={() => void begin(template._id, template._id)}
-                                style={({ pressed }) => [
-                                    local.play,
-                                    { backgroundColor: colors.accent, opacity: active ? 0.4 : pressed ? 0.7 : 1 },
-                                ]}
-                            >
-                                <Icon name="play.fill" size={16} color={colors.onAccent} />
-                            </Pressable>
-                        </View>
-                    ))}
-                </Card>
-            )}
+                            <T size="headline">{template.name}</T>
+                            <T size="caption" tone="ink2">
+                                {template.items.length} {template.items.length === 1 ? "exercise" : "exercises"}
+                            </T>
+                        </Press>
+                        <Press
+                            accessibilityRole="button"
+                            accessibilityLabel={`Start ${template.name}`}
+                            disabled={Boolean(active) || starting !== null}
+                            scale={0.85}
+                            haptic
+                            onPress={() => void begin(template._id, template._id)}
+                            style={[local.play, { backgroundColor: colors.accent, opacity: active ? 0.4 : 1 }]}
+                        >
+                            <Icon name="play.fill" size={16} color={colors.onAccent} />
+                        </Press>
+                    </View>
+                ))}
+                <Press
+                    accessibilityRole="button"
+                    onPress={() => router.push("/template")}
+                    style={[
+                        local.row,
+                        templates.length > 0 && {
+                            borderTopColor: colors.line,
+                            borderTopWidth: StyleSheet.hairlineWidth,
+                        },
+                    ]}
+                >
+                    <View style={[local.play, { backgroundColor: colors.raised }]}>
+                        <Icon name="plus" size={16} color={colors.accent} />
+                    </View>
+                    <T size="headline" tone="accent">
+                        New template
+                    </T>
+                </Press>
+            </Card>
 
-            <Pressable
+            <Press
                 accessibilityRole="button"
                 onPress={() => router.push("/history")}
-                style={({ pressed }) => [local.link, { backgroundColor: colors.panel, opacity: pressed ? 0.7 : 1 }]}
+                style={[local.link, { backgroundColor: colors.panel }]}
             >
                 <Icon name="clock.arrow.circlepath" size={20} color={colors.ink2} />
                 <T size="headline" style={styles.grow}>
                     History
                 </T>
                 <Icon name="chevron.right" size={14} color={colors.ink3} />
-            </Pressable>
+            </Press>
         </Screen>
     );
 }
@@ -251,6 +342,9 @@ const local = StyleSheet.create({
     item: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 52 },
     badge: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
     list: { paddingVertical: 0, gap: 0 },
+    week: { flexDirection: "row", justifyContent: "space-between", marginTop: space.xs },
+    day: { alignItems: "center", gap: space.xs },
+    dot: { width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
     row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 64, paddingVertical: space.sm },
     play: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
     link: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, padding: space.lg },

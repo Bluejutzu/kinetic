@@ -72,6 +72,7 @@ export const today = query({
         });
         return {
             ...plan,
+            trainedAt: [...new Set(training.sets.map((set) => set.completedAt))],
             items: plan.items.map((item) => ({
                 ...item,
                 name: bySlug.get(item.exerciseSlug)?.name ?? item.exerciseSlug,

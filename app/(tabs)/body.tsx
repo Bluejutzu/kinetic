@@ -1,19 +1,23 @@
 import { useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { BodyMap } from "../../components/body-map";
 import { Legend } from "../../components/legend";
-import { Button, Card, Loading, Screen, Segmented, T, Title, styles } from "../../components/ui";
+import { Bar, Button, Card, Icon, Loading, Press, Screen, Segmented, T, Title, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { RegionSlug } from "../../convex/lib/model";
 import { regionName } from "../../lib/format";
 import { feelColor, feelStops, loadColor, loadStops } from "../../lib/heat";
-import { radius, space, useColors } from "../../lib/theme";
+import { space, useColors } from "../../lib/theme";
 import { useHour } from "../../lib/use-now";
 
 type Mode = "load" | "feel";
+
+function amount(share: number) {
+    return share >= 0.66 ? "Heavy" : share >= 0.33 ? "Moderate" : "Light";
+}
 
 export default function Body() {
     const router = useRouter();
@@ -25,19 +29,28 @@ export default function Body() {
     if (!regions) return <Loading />;
 
     const top = Math.max(0, ...regions.map((r) => r.load));
+    const rows = regions
+        .map((region) => {
+            const worse = region.feeling ? Math.max(region.feeling.pain, region.feeling.tension) / 10 : 0;
+            const share = mode === "load" ? (top > 0 ? region.load / top : 0) : worse;
+            const has = mode === "load" ? region.load > 0 : Boolean(region.feeling);
+            const fill = mode === "load" ? loadColor(share) : feelColor(worse);
+            return { ...region, share, has, fill };
+        })
+        .sort((a, b) => Number(b.feeling?.care ?? false) - Number(a.feeling?.care ?? false) || b.share - a.share);
+    const shown = rows.filter((r) => r.has);
+    const rest = rows.filter((r) => !r.has);
     const fills: Partial<Record<RegionSlug, string>> = {};
-    for (const region of regions) {
-        if (mode === "load" && region.load > 0 && top > 0) fills[region.slug] = loadColor(region.load / top);
-        if (mode === "feel" && region.feeling) {
-            fills[region.slug] = feelColor(Math.max(region.feeling.pain, region.feeling.tension) / 10);
-        }
-    }
+    for (const row of shown) fills[row.slug] = row.fill;
     const open = (slug: RegionSlug) => router.push(`/region/${slug}`);
     const nothingYet = regions.every((r) => r.load === 0 && !r.feeling);
 
     return (
         <Screen>
             <Title>Body</Title>
+
+            <BodyMap fills={fills} onPress={open} />
+
             <Segmented
                 options={[
                     { key: "load", label: "Training Load" },
@@ -46,8 +59,6 @@ export default function Body() {
                 value={mode}
                 onChange={setMode}
             />
-
-            <BodyMap fills={fills} onPress={open} />
 
             {mode === "load" ? (
                 <Legend
@@ -65,45 +76,65 @@ export default function Body() {
                 />
             )}
 
-            {nothingYet ? (
-                <T tone="ink2">
-                    Finish a session or log how a region feels and the map fills in. Tap any region for details.
-                </T>
+            {nothingYet ? <T tone="ink2">Finish a session or log how a region feels and the map fills in.</T> : null}
+
+            <Button label="Log how something feels" icon="plus" onPress={() => router.push("/feel")} />
+
+            {shown.length ? (
+                <Card style={local.list}>
+                    {shown.map((row, index) => (
+                        <Press
+                            key={row.slug}
+                            accessibilityRole="button"
+                            onPress={() => open(row.slug)}
+                            style={[
+                                local.item,
+                                index > 0 && { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
+                            ]}
+                        >
+                            <View style={[styles.grow, { gap: space.xs }]}>
+                                <View style={styles.row}>
+                                    <T style={styles.grow}>{regionName(row.slug)}</T>
+                                    <T size="caption" tone={row.feeling?.care ? "danger" : "ink2"} weight="600">
+                                        {mode === "load"
+                                            ? amount(row.share)
+                                            : `Pain ${row.feeling?.pain ?? 0} · Tension ${row.feeling?.tension ?? 0}`}
+                                    </T>
+                                </View>
+                                <Bar value={Math.max(0.04, row.share)} color={row.fill} />
+                            </View>
+                            <Icon name="chevron.right" size={13} color={colors.ink3} />
+                        </Press>
+                    ))}
+                </Card>
             ) : null}
 
-            <Button label="Log how something feels" kind="secondary" onPress={() => router.push("/feel")} />
-
-            <Card style={{ gap: 0, paddingVertical: space.xs }}>
-                {regions.map((region, index) => (
-                    <Pressable
-                        key={region.slug}
-                        accessibilityRole="button"
-                        onPress={() => open(region.slug)}
-                        style={({ pressed }) => [
-                            local.item,
-                            index > 0 && { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
-                            { opacity: pressed ? 0.6 : 1 },
-                        ]}
-                    >
-                        <View style={[local.dot, { backgroundColor: fills[region.slug] ?? colors.raised }]} />
-                        <T style={styles.grow}>{regionName(region.slug)}</T>
-                        <T size="caption" tone={region.feeling?.care ? "danger" : "ink3"}>
-                            {mode === "load"
-                                ? region.load > 0
-                                    ? `${Math.round((region.load / top) * 100)}%`
-                                    : "Not trained"
-                                : region.feeling
-                                  ? `Pain ${region.feeling.pain} · Tension ${region.feeling.tension}`
-                                  : "Not logged"}
-                        </T>
-                    </Pressable>
-                ))}
-            </Card>
+            {rest.length && !nothingYet ? (
+                <Card>
+                    <T size="subhead" tone="ink2">
+                        {mode === "load" ? "Not trained this week" : "Not logged yet"}
+                    </T>
+                    <View style={styles.wrap}>
+                        {rest.map((row) => (
+                            <Press
+                                key={row.slug}
+                                accessibilityRole="button"
+                                onPress={() => open(row.slug)}
+                                scale={0.92}
+                                style={[local.pill, { backgroundColor: colors.raised }]}
+                            >
+                                <T size="subhead">{regionName(row.slug)}</T>
+                            </Press>
+                        ))}
+                    </View>
+                </Card>
+            ) : null}
         </Screen>
     );
 }
 
 const local = StyleSheet.create({
-    item: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
-    dot: { width: 12, height: 12, borderRadius: radius.pill },
+    list: { gap: 0, paddingVertical: space.xs },
+    item: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56, paddingVertical: space.sm },
+    pill: { borderRadius: 999, paddingHorizontal: space.md, minHeight: 36, justifyContent: "center" },
 });

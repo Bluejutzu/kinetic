@@ -56,7 +56,7 @@ export default function TabsLayout() {
 }
 
 const local = StyleSheet.create({
-    bar: { position: "absolute", left: 16, right: 16, bottom: 24, borderRadius: 999, opacity: 0.96 },
+    bar: { marginHorizontal: 16, marginBottom: 16, borderRadius: 999 },
     list: { flexDirection: "row", justifyContent: "space-around", paddingVertical: 8 },
     button: { alignItems: "center", gap: 2, minWidth: 56 },
     label: { fontSize: 10, fontWeight: "600" },
