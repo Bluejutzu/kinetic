@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
-import Animated, { FadeOut, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import { numerals, workoutColors } from "../../lib/theme";
 import { useNow } from "../../lib/use-now";
@@ -41,7 +41,7 @@ export function Countdown({ color, title, onDone }: { color: string; title: stri
                 </Text>
                 <Animated.Text
                     key={left}
-                    entering={ZoomIn.springify().damping(14)}
+                    entering={FadeIn.duration(250)}
                     style={[numerals, local.number, { color }]}
                     accessibilityLiveRegion="assertive"
                 >

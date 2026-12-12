@@ -16,7 +16,7 @@ const config: ExpoConfig = {
     slug: "kinetic",
     owner: "bluejutzu2",
     scheme: "kinetic",
-    version: "0.3.0",
+    version: "0.3.1",
     runtimeVersion: { policy: "appVersion" },
     updates: {
         url: `https://u.expo.dev/${projectId}`,

@@ -13,6 +13,7 @@ import type * as body from "../body.js";
 import type * as checkIns from "../checkIns.js";
 import type * as data_exercises from "../data/exercises.js";
 import type * as data_regions from "../data/regions.js";
+import type * as demo from "../demo.js";
 import type * as feelings from "../feelings.js";
 import type * as insights from "../insights.js";
 import type * as lib_activity from "../lib/activity.js";
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   checkIns: typeof checkIns;
   "data/exercises": typeof data_exercises;
   "data/regions": typeof data_regions;
+  demo: typeof demo;
   feelings: typeof feelings;
   insights: typeof insights;
   "lib/activity": typeof lib_activity;

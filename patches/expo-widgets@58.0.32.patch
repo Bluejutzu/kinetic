@@ -1,0 +1,127 @@
+diff --git a/ios/LiveActivity.swift b/ios/LiveActivity.swift
+index b80655d974acbdd764b7b476fdc9a56b6aa4dcca..1c72a2a2ca46b0b91b945ad62f7a6072f6e40493 100644
+--- a/ios/LiveActivity.swift
++++ b/ios/LiveActivity.swift
+@@ -4,11 +4,13 @@ import ActivityKit
+ final class LiveActivity: SharedObject {
+   let id: String
+   let name: String
++  let layout: String
+   private var pushTokenObserverTask: Task<Void, Never>?
+ 
+-  init(id: String, name: String) {
++  init(id: String, name: String, layout: String) {
+     self.id = id
+     self.name = name
++    self.layout = layout
+     super.init()
+   }
+ 
+@@ -17,7 +19,7 @@ final class LiveActivity: SharedObject {
+       throw LiveActivityNotFoundException(id)
+     }
+ 
+-    let newState = LiveActivityAttributes.ContentState(name: name, props: props)
++    let newState = LiveActivityAttributes.ContentState(name: name, props: props, layout: layout)
+     await activity.update(ActivityContent(state: newState, staleDate: staleDate))
+   }
+ 
+@@ -28,7 +30,7 @@ final class LiveActivity: SharedObject {
+ 
+     let content: ActivityContent<LiveActivityAttributes.ContentState>?
+     if let props {
+-      content = ActivityContent(state: LiveActivityAttributes.ContentState(name: name, props: props), staleDate: nil)
++      content = ActivityContent(state: LiveActivityAttributes.ContentState(name: name, props: props, layout: layout), staleDate: nil)
+     } else {
+       content = nil
+     }
+diff --git a/ios/LiveActivityFactory.swift b/ios/LiveActivityFactory.swift
+index 29e4f1566d188665e301d32bc1ad85640f83e68c..d305b8a1ee5f00a858854fb32a3695ba24b707fa 100644
+--- a/ios/LiveActivityFactory.swift
++++ b/ios/LiveActivityFactory.swift
+@@ -3,6 +3,7 @@ import ActivityKit
+ 
+ final class LiveActivityFactory: SharedObject {
+   let name: String
++  let layout: String
+   private var instances: [String: LiveActivity] = [:]
+ 
+   static var pushNotificationsEnabled: Bool {
+@@ -11,6 +12,7 @@ final class LiveActivityFactory: SharedObject {
+ 
+   init(name: String, layout: String) {
+     self.name = name
++    self.layout = layout
+     WidgetsStorage.set(layout, forKey: "__expo_widgets_live_activity_\(name)_layout")
+   }
+ 
+@@ -20,14 +22,14 @@ final class LiveActivityFactory: SharedObject {
+     }
+ 
+     do {
+-      let initialState = LiveActivityAttributes.ContentState(name: name, props: props)
++      let initialState = LiveActivityAttributes.ContentState(name: name, props: props, layout: layout)
+       let activity = try Activity.request(
+         attributes: LiveActivityAttributes(url: url?.absoluteString),
+         content: .init(state: initialState, staleDate: staleDate),
+         pushType: LiveActivityFactory.pushNotificationsEnabled ? .token : nil
+       )
+ 
+-      let instance = LiveActivity(id: activity.id, name: name)
++      let instance = LiveActivity(id: activity.id, name: name, layout: layout)
+       instance.observePushTokenUpdates(for: activity, pushNotificationsEnabled: LiveActivityFactory.pushNotificationsEnabled)
+       instances[activity.id] = instance
+       return instance
+@@ -52,7 +54,7 @@ final class LiveActivityFactory: SharedObject {
+         return instance
+       }
+ 
+-      let instance = LiveActivity(id: activity.id, name: name)
++      let instance = LiveActivity(id: activity.id, name: name, layout: layout)
+       instance.observePushTokenUpdates(for: activity, pushNotificationsEnabled: Self.pushNotificationsEnabled)
+       instances[activity.id] = instance
+       return instance
+diff --git a/ios/Widgets/Utils.swift b/ios/Widgets/Utils.swift
+index 76b2199c2d3f879463fed5d2bd49038b0428a2e7..96b813bf3182f981e64d96dad40ace010c44e833 100644
+--- a/ios/Widgets/Utils.swift
++++ b/ios/Widgets/Utils.swift
+@@ -76,8 +76,9 @@ public func evaluateLayout(
+   }
+ }
+ 
+-func getLiveActivityNodes(forName name: String, props: String? = nil, environment: [String: Any]) -> [String: Any] {
+-  let layout = WidgetsStorage.getString(forKey: "__expo_widgets_live_activity_\(name)_layout") ?? ""
++func getLiveActivityNodes(forName name: String, props: String? = nil, layout sent: String? = nil, environment: [String: Any]) -> [String: Any] {
++  let stored = WidgetsStorage.getString(forKey: "__expo_widgets_live_activity_\(name)_layout") ?? ""
++  let layout = sent.flatMap { $0.isEmpty ? nil : $0 } ?? stored
+   let propsDict = props.flatMap { props in
+     props.data(using: .utf8).flatMap {
+       try? JSONSerialization.jsonObject(with: $0, options: []) as? [String: Any]
+diff --git a/ios/Widgets/WidgetLiveActivity.swift b/ios/Widgets/WidgetLiveActivity.swift
+index 4d135c4e4eb1f846315654ed9d835a935d120d42..eddc8c63312f9f8ad3b7579e54b7f572fd64c912 100644
+--- a/ios/Widgets/WidgetLiveActivity.swift
++++ b/ios/Widgets/WidgetLiveActivity.swift
+@@ -11,6 +11,7 @@ struct LiveActivityAttributes: ActivityAttributes {
+   public struct ContentState: Codable, Hashable {
+     var name: String
+     var props: String?
++    var layout: String?
+   }
+ 
+   init(url: String? = nil) {
+@@ -30,6 +31,7 @@ public struct WidgetLiveActivity: Widget {
+       let nodes = getLiveActivityNodes(
+         forName: context.state.name,
+         props: context.state.props,
++        layout: context.state.layout,
+         environment: getLiveActivityEnvironment(for: env, in: context)
+       )
+       // Only apply widgetURL when the activity has one: a hierarchy with more than one
+@@ -45,6 +47,7 @@ public struct WidgetLiveActivity: Widget {
+       let nodes = getLiveActivityNodes(
+         forName: context.state.name,
+         props: context.state.props,
++        layout: context.state.layout,
+         environment: getLiveActivityEnvironment(for: env, in: context)
+       )
+       let island = DynamicIsland {
