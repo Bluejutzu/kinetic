@@ -1,6 +1,6 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
     ActivityIndicator,
     Pressable,
@@ -12,6 +12,13 @@ import {
     type TextStyle,
     type ViewStyle,
 } from "react-native";
+import Animated, {
+    useAnimatedStyle,
+    useReducedMotion,
+    useSharedValue,
+    withRepeat,
+    withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { safely } from "../lib/safely";
@@ -314,9 +321,30 @@ export function Stepper({
 
 export function Loading() {
     const colors = useColors();
+    const insets = useSafeAreaInsets();
+    const still = useReducedMotion();
+    const pulse = useSharedValue(1);
+
+    useEffect(() => {
+        if (!still) pulse.set(withRepeat(withTiming(0.45, { duration: 800 }), -1, true));
+    }, [still, pulse]);
+
+    const fade = useAnimatedStyle(() => ({ opacity: pulse.get() }));
+    const block = { backgroundColor: colors.raised, borderRadius: radius.md, borderCurve: "continuous" } as const;
+
     return (
-        <View style={[styles.grow, styles.center, { backgroundColor: colors.bg }]}>
-            <ActivityIndicator color={colors.ink2} />
+        <View
+            accessible
+            accessibilityLabel="Loading"
+            accessibilityRole="progressbar"
+            style={[styles.grow, { backgroundColor: colors.bg, paddingTop: insets.top + space.lg }]}
+        >
+            <Animated.View style={[{ paddingHorizontal: space.lg, gap: space.md }, fade]}>
+                <View style={[block, { height: 34, width: "55%", borderRadius: radius.sm }]} />
+                <View style={[block, { height: 168 }]} />
+                <View style={[block, { height: 96 }]} />
+                <View style={[block, { height: 96 }]} />
+            </Animated.View>
         </View>
     );
 }

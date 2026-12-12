@@ -1,7 +1,7 @@
 import { useAuth } from "@clerk/expo";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 
 import { UpdateCard } from "../../components/update-card";
 import { Button, Card, Chip, Loading, Screen, T, Title, styles } from "../../components/ui";
@@ -23,6 +23,8 @@ export default function Settings() {
     const { signOut } = useAuth();
     const settings = useQuery(api.settings.get);
     const update = useMutation(api.settings.update);
+    const deleteEverything = useMutation(api.account.deleteEverything);
+    const [deleting, setDeleting] = useState(false);
     const [probe, setProbe] = useState<ProbeResult | null>(null);
     const [probing, setProbing] = useState(false);
 
@@ -45,6 +47,30 @@ export default function Settings() {
         } finally {
             setProbing(false);
         }
+    }
+
+    async function wipe() {
+        setDeleting(true);
+        try {
+            await clearReminders();
+            await deleteEverything();
+            Alert.alert("Your data is deleted", "Sessions, logs, check-ins, templates and settings are gone.");
+        } catch (error) {
+            report(error);
+        } finally {
+            setDeleting(false);
+        }
+    }
+
+    function confirmWipe() {
+        Alert.alert(
+            "Delete all your data?",
+            "This removes every session, feeling log, check-in, template and setting. It can't be undone. Your sign-in stays, so you can start fresh.",
+            [
+                { text: "Cancel", style: "cancel" },
+                { text: "Delete everything", style: "destructive", onPress: () => void wipe() },
+            ],
+        );
     }
 
     return (
@@ -89,6 +115,14 @@ export default function Settings() {
             </Card>
 
             <UpdateCard />
+
+            <Card>
+                <T size="headline">Your data</T>
+                <T size="subhead" tone="ink2">
+                    Everything you log is stored in your own account. You can wipe it all and start over.
+                </T>
+                <Button label="Delete all my data" kind="danger" busy={deleting} onPress={confirmWipe} />
+            </Card>
 
             <Button
                 label="Sign out"

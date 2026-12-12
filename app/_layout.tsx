@@ -9,6 +9,7 @@ import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { OfflineBanner } from "../components/offline-banner";
 import { RouteError } from "../components/route-error";
 import { Empty, Loading, styles } from "../components/ui";
 import { UpdateBanner } from "../components/update-banner";
@@ -107,6 +108,7 @@ function Gate() {
                 </View>
             )}
             <UpdateBanner />
+            <OfflineBanner />
         </View>
     );
 }
