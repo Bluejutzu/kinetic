@@ -1,12 +1,16 @@
+import { useQuery } from "convex/react";
 import { NativeTabs } from "expo-router/native-tabs";
 
 import { RouteError } from "../../components/route-error";
+import { SessionAccessory } from "../../components/session-accessory";
+import { api } from "../../convex/_generated/api";
 import { useColors } from "../../lib/theme";
 
 export { RouteError as ErrorBoundary };
 
 export default function TabsLayout() {
     const colors = useColors();
+    const active = useQuery(api.sessions.active);
     return (
         <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
             <NativeTabs.Trigger name="index">
@@ -31,6 +35,11 @@ export default function TabsLayout() {
                 <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
                 <NativeTabs.Trigger.Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
             </NativeTabs.Trigger>
+            {active ? (
+                <NativeTabs.BottomAccessory>
+                    <SessionAccessory id={active._id} startedAt={active.startedAt} sets={active.setCount} />
+                </NativeTabs.BottomAccessory>
+            ) : null}
         </NativeTabs>
     );
 }

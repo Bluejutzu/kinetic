@@ -1,3 +1,4 @@
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
 import {
@@ -13,6 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { safely } from "../lib/safely";
 import { numerals, radius, space, touch, type, useColors } from "../lib/theme";
 
 type Tone = "ink" | "ink2" | "ink3" | "accent" | "warn" | "danger" | "onAccent";
@@ -51,6 +53,36 @@ export function T({
 export function Icon({ name, size = 20, color }: { name: SFSymbol; size?: number; color: string }) {
     return (
         <SymbolView name={name} size={size} tintColor={color} weight="semibold" style={{ width: size, height: size }} />
+    );
+}
+
+export const glassAvailable = safely(isLiquidGlassAvailable) ?? false;
+
+export function Glass({
+    children,
+    style,
+    tint,
+    fallback,
+    interactive,
+    dark,
+}: {
+    children: ReactNode;
+    style?: StyleProp<ViewStyle>;
+    tint?: string;
+    fallback: string;
+    interactive?: boolean;
+    dark?: boolean;
+}) {
+    if (!glassAvailable) return <View style={[style, { backgroundColor: tint ?? fallback }]}>{children}</View>;
+    return (
+        <GlassView
+            style={[style, { overflow: "hidden" }]}
+            tintColor={tint}
+            isInteractive={interactive}
+            colorScheme={dark ? "dark" : "auto"}
+        >
+            {children}
+        </GlassView>
     );
 }
 

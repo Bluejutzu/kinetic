@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ExercisePicker } from "../../components/exercise-picker";
 import { Gone } from "../../components/route-error";
-import { Loading } from "../../components/ui";
+import { Glass, Loading } from "../../components/ui";
 import { Countdown } from "../../components/workout/countdown";
 import { Ring } from "../../components/workout/ring";
 import { api } from "../../convex/_generated/api";
@@ -77,6 +77,7 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
     const [hold, setHold] = useState<Hold | null>(null);
     const [picking, setPicking] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [dock, setDock] = useState(140);
     const pager = useRef<ScrollViewInstance>(null);
     const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const now = useNow(rest || hold ? 200 : 1000);
@@ -303,7 +304,11 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
             <StatusBar barStyle="light-content" />
             <KeyboardAvoidingView style={local.grow} behavior="padding">
                 <View style={[local.top, { paddingTop: insets.top + space.xs }]}>
-                    <Small label="End" onPress={end} />
+                    <Pressable onPress={end} accessibilityRole="button" accessibilityLabel="End session" hitSlop={6}>
+                        <Glass interactive dark fallback={c.raised} style={local.capsule}>
+                            <Text style={local.smallText}>End</Text>
+                        </Glass>
+                    </Pressable>
                     <Text style={[numerals, local.topClock]} accessibilityLabel={`Elapsed ${elapsed}`}>
                         {elapsed}
                     </Text>
@@ -312,24 +317,25 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
                         accessibilityRole="button"
                         accessibilityLabel="Add exercise"
                         hitSlop={6}
-                        style={({ pressed }) => [local.round, { opacity: pressed ? 0.6 : 1 }]}
                     >
-                        <SymbolView name="plus" size={20} tintColor={c.ink} weight="semibold" />
+                        <Glass interactive dark fallback={c.raised} style={local.round}>
+                            <SymbolView name="plus" size={20} tintColor={c.ink} weight="semibold" />
+                        </Glass>
                     </Pressable>
                 </View>
-                <View style={local.tabs} accessibilityRole="tablist">
+                <Glass dark fallback={c.panel} style={local.tabs}>
                     {pages.map((p) => (
                         <Pressable
                             key={p.key}
                             onPress={() => goTo(p.key)}
                             accessibilityRole="tab"
                             accessibilityState={{ selected: page === p.key }}
-                            style={[local.tab, page === p.key ? { backgroundColor: c.raised } : null]}
+                            style={[local.tab, page === p.key ? local.tabOn : null]}
                         >
-                            <Text style={[local.tabText, { color: page === p.key ? c.ink : c.ink3 }]}>{p.label}</Text>
+                            <Text style={[local.tabText, { color: page === p.key ? c.ink : c.ink2 }]}>{p.label}</Text>
                         </Pressable>
                     ))}
-                </View>
+                </Glass>
 
                 <ScrollView
                     ref={pager}
@@ -344,7 +350,7 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
                 >
                     <ScrollView
                         style={{ width }}
-                        contentContainerStyle={local.focus}
+                        contentContainerStyle={[local.focus, { paddingBottom: dock + space.lg }]}
                         keyboardShouldPersistTaps="handled"
                     >
                         {current && draft && currentItem ? (
@@ -495,7 +501,10 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
                         )}
                     </ScrollView>
 
-                    <ScrollView style={{ width }} contentContainerStyle={local.metrics}>
+                    <ScrollView
+                        style={{ width }}
+                        contentContainerStyle={[local.metrics, { paddingBottom: dock + space.lg }]}
+                    >
                         <Metric value={elapsed} unit="ELAPSED" color={restColor} large />
                         {resting && rest ? (
                             <Metric value={clock(rest.endsAt - now + 999)} unit="REST LEFT" color={restColor} />
@@ -506,7 +515,10 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
                         <Metric value={`${finished}/${plan.length}`} unit="EXERCISES DONE" />
                     </ScrollView>
 
-                    <ScrollView style={{ width }} contentContainerStyle={local.plan}>
+                    <ScrollView
+                        style={{ width }}
+                        contentContainerStyle={[local.plan, { paddingBottom: dock + space.lg }]}
+                    >
                         {plan.map((item) => {
                             const exercise = exercises.get(item.exerciseSlug);
                             const logged = setsBySlug.get(item.exerciseSlug) ?? [];
@@ -562,9 +574,13 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
                     </ScrollView>
                 </ScrollView>
 
-                <View style={[local.dock, { paddingBottom: insets.bottom + space.sm }]}>
+                <View
+                    style={[local.dock, { paddingBottom: insets.bottom + space.sm }]}
+                    onLayout={(event) => setDock(event.nativeEvent.layout.height)}
+                    pointerEvents="box-none"
+                >
                     {page !== "focus" && current && draft ? (
-                        <View style={local.row}>
+                        <Glass dark fallback={c.panel} style={local.status}>
                             <Text style={[local.dockText, local.grow]} numberOfLines={1}>
                                 {current.name} · {setLabel}
                             </Text>
@@ -580,18 +596,17 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
                                     {current.mode === "reps" ? " reps" : "s"} · effort {draft.rpe}
                                 </Text>
                             )}
-                        </View>
+                        </Glass>
                     ) : null}
                     <Pressable
                         onPress={primary}
                         disabled={busy}
                         accessibilityRole="button"
-                        style={({ pressed }) => [
-                            local.go,
-                            { backgroundColor: color, opacity: busy ? 0.5 : pressed ? 0.8 : 1 },
-                        ]}
+                        style={{ opacity: busy ? 0.5 : 1 }}
                     >
-                        <Text style={local.goText}>{action}</Text>
+                        <Glass interactive dark tint={color} fallback={color} style={local.go}>
+                            <Text style={local.goText}>{action}</Text>
+                        </Glass>
                     </Pressable>
                 </View>
             </KeyboardAvoidingView>
@@ -695,21 +710,29 @@ const local = StyleSheet.create({
     },
     topClock: { color: c.ink, fontSize: 20 },
     round: {
-        width: 40,
-        height: 40,
+        width: 44,
+        height: 44,
         borderRadius: radius.pill,
-        backgroundColor: c.raised,
         alignItems: "center",
         justifyContent: "center",
+    },
+    tabOn: { backgroundColor: "rgba(255,255,255,0.16)" },
+    capsule: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, justifyContent: "center" },
+    status: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: space.sm,
+        minHeight: 40,
+        paddingHorizontal: space.lg,
+        borderRadius: radius.pill,
     },
     tabs: {
         flexDirection: "row",
         marginHorizontal: space.lg,
-        padding: 2,
-        borderRadius: radius.sm,
-        backgroundColor: c.panel,
+        padding: 3,
+        borderRadius: radius.pill,
     },
-    tab: { flex: 1, minHeight: 34, borderRadius: radius.sm - 2, alignItems: "center", justifyContent: "center" },
+    tab: { flex: 1, minHeight: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
     tabText: { fontSize: 15, fontWeight: "600" },
     focus: { padding: space.xl, gap: space.lg, alignItems: "center", flexGrow: 1, justifyContent: "center" },
     kicker: { fontSize: 13, fontWeight: "700", letterSpacing: 0.6 },
@@ -764,7 +787,7 @@ const local = StyleSheet.create({
     cardMeta: { color: c.ink3, fontSize: 15 },
     cardSet: { color: c.ink2, fontSize: 15, paddingVertical: 2 },
     hint: { color: c.ink3, fontSize: 13, textAlign: "center", paddingVertical: space.sm },
-    dock: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm, backgroundColor: c.bg },
+    dock: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, gap: space.sm },
     dockText: { color: c.ink2, fontSize: 15 },
     go: { minHeight: 64, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
     goText: { color: c.onAccent, fontSize: 20, fontWeight: "700" },

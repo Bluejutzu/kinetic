@@ -1,4 +1,3 @@
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { usePathname } from "expo-router";
 import * as Updates from "expo-updates";
 import { useEffect } from "react";
@@ -6,12 +5,9 @@ import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from "react-
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { safely } from "../lib/safely";
 import { fetchUpdate, restartApp, updatesEnabled } from "../lib/updates";
 import { radius, space, useColors } from "../lib/theme";
-import { Icon, T } from "./ui";
-
-const glass = safely(isLiquidGlassAvailable) ?? false;
+import { Glass, Icon, T } from "./ui";
 
 export function UpdateBanner() {
     const colors = useColors();
@@ -47,10 +43,7 @@ export function UpdateBanner() {
                     disabled={state !== "ready"}
                     onPress={restartApp}
                 >
-                    <GlassView
-                        isInteractive={state === "ready"}
-                        style={[local.pill, glass ? null : { backgroundColor: colors.raised }]}
-                    >
+                    <Glass interactive={state === "ready"} fallback={colors.raised} style={local.pill}>
                         {state === "ready" ? (
                             <Icon name="arrow.clockwise" size={15} color={colors.accent} />
                         ) : (
@@ -59,7 +52,7 @@ export function UpdateBanner() {
                         <T size="subhead" weight="600">
                             {label}
                         </T>
-                    </GlassView>
+                    </Glass>
                 </Pressable>
             </Animated.View>
         </View>
