@@ -258,8 +258,11 @@ export const history = query({
         const rows = [];
         for (const session of page.page) {
             const sets = await setsOf(ctx, session._id);
+            const templateId = session.templateId ? ctx.db.normalizeId("templates", session.templateId) : null;
+            const template = templateId ? await ctx.db.get(templateId) : null;
             rows.push({
                 _id: session._id,
+                name: template?.name ?? (session.source === "suggested" ? "Suggested" : "Your own session"),
                 startedAt: session.startedAt,
                 endedAt: session.endedAt,
                 setCount: sets.length,
