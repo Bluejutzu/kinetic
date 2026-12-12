@@ -230,19 +230,18 @@ export function Button({
 export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
     const colors = useColors();
     return (
-        <Pressable
+        <Press
             onPress={onPress}
+            haptic
+            scale={0.92}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on }}
-            style={({ pressed }) => [
-                styles.chip,
-                { backgroundColor: on ? colors.accent : colors.raised, opacity: pressed ? 0.75 : 1 },
-            ]}
+            style={[styles.chip, { backgroundColor: on ? colors.accent : colors.raised }]}
         >
             <T size="subhead" tone={on ? "onAccent" : "ink"} weight="600">
                 {label}
             </T>
-        </Pressable>
+        </Press>
     );
 }
 
@@ -375,14 +374,17 @@ export function Stepper({
 }) {
     const colors = useColors();
     const button = (symbol: SFSymbol, label: string, next: number) => (
-        <Pressable
+        <Press
             accessibilityRole="button"
             accessibilityLabel={label}
+            haptic
+            scale={0.88}
+            disabled={next < min || next > max}
             onPress={() => onChange(Math.min(max, Math.max(min, next)))}
-            style={({ pressed }) => [styles.stepButton, { backgroundColor: colors.raised, opacity: pressed ? 0.7 : 1 }]}
+            style={[styles.stepButton, { backgroundColor: colors.raised, opacity: next < min || next > max ? 0.4 : 1 }]}
         >
             <Icon name={symbol} size={22} color={colors.ink} />
-        </Pressable>
+        </Press>
     );
     return (
         <View style={styles.row}>

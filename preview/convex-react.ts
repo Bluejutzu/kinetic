@@ -1,5 +1,5 @@
 import { getFunctionName, type FunctionReference } from "convex/server";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 
 import empty from "./data/empty.json";
 import full from "./data/full.json";
@@ -27,26 +27,57 @@ function shift(value: unknown, from: number, by: number): unknown {
 const snapshot = pick() as Snapshot;
 const data = shift(snapshot.data, snapshot.capturedAt, Date.now() - snapshot.capturedAt) as Record<string, unknown>;
 
-function lookup(ref: FunctionReference<"query">, args: Record<string, unknown> | "skip" | undefined) {
-    if (args === "skip") return undefined;
+const listeners = new Set<() => void>();
+let version = 0;
+
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+function idFor(ref: FunctionReference<"query">, args: Record<string, unknown> | undefined) {
     const name = getFunctionName(ref);
     const key = keyArgs.find((k) => args && typeof args[k] === "string");
-    const id = key && args ? `${name}|${String(args[key])}` : name;
+    return key && args ? `${name}|${String(args[key])}` : name;
+}
+
+function lookup(ref: FunctionReference<"query">, args: Record<string, unknown> | "skip" | undefined) {
+    if (args === "skip") return undefined;
+    const id = idFor(ref, args);
     return id in data ? data[id] : null;
 }
 
 export function useQuery(ref: FunctionReference<"query">, args?: Record<string, unknown> | "skip") {
+    useSyncExternalStore(subscribe, () => version);
     return lookup(ref, args);
 }
+
+// lets optimistic updates change the saved data so taps in the preview actually do something
+const store = {
+    getQuery: (ref: FunctionReference<"query">, args?: Record<string, unknown>) => lookup(ref, args),
+    setQuery: (ref: FunctionReference<"query">, args: Record<string, unknown> | undefined, value: unknown) => {
+        data[idFor(ref, args)] = value;
+        version++;
+        for (const listener of listeners) listener();
+    },
+};
 
 export function usePaginatedQuery(ref: FunctionReference<"query">) {
     return { results: (lookup(ref, {}) as unknown[]) ?? [], status: "Exhausted", isLoading: false, loadMore() {} };
 }
 
+type Optimistic = (local: typeof store, args: Record<string, unknown>) => void;
+
 function noop() {
-    const run = () => Promise.resolve(null);
-    run.withOptimisticUpdate = () => run;
-    return run;
+    const make = (optimistic?: Optimistic) => {
+        const run = (args: Record<string, unknown> = {}) => {
+            optimistic?.(store, args);
+            return Promise.resolve(null);
+        };
+        run.withOptimisticUpdate = (next: Optimistic) => make(next);
+        return run;
+    };
+    return make();
 }
 
 export const useMutation = noop;
