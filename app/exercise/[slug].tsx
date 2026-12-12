@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { Demo } from "../../components/demo";
 import { Bar, Button, Card, Empty, Icon, Loading, Screen, T, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import { categoryLabels, difficultyLabels, equipmentLabels, regionName, report, target } from "../../lib/format";
@@ -47,6 +48,8 @@ export default function ExerciseDetail() {
         <>
             <Stack.Screen options={{ title: exercise.name }} />
             <Screen header>
+                <Demo slug={exercise.slug} name={exercise.name} />
+
                 <Card style={{ gap: space.md }}>
                     <View style={styles.row}>
                         <Icon name={categorySymbols[exercise.category]} size={22} color={tints[exercise.category]} />

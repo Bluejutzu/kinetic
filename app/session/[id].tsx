@@ -22,6 +22,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ExercisePicker } from "../../components/exercise-picker";
+import { HowToSheet } from "../../components/how-to-sheet";
 import { Gone } from "../../components/route-error";
 import { Glass, Loading } from "../../components/ui";
 import { Countdown } from "../../components/workout/countdown";
@@ -78,6 +79,7 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
     const [picking, setPicking] = useState(false);
     const [busy, setBusy] = useState(false);
     const [dock, setDock] = useState(140);
+    const [howTo, setHowTo] = useState<Doc<"exercises"> | null>(null);
     const pager = useRef<ScrollViewInstance>(null);
     const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const now = useNow(rest || hold ? 200 : 1000);
@@ -364,7 +366,19 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
                                 <Text style={local.name} numberOfLines={2} adjustsFontSizeToFit>
                                     {current.name}
                                 </Text>
-                                <Text style={local.sub}>{target(currentItem, current.dose.perSide)}</Text>
+                                <View style={local.row}>
+                                    <Text style={local.sub}>{target(currentItem, current.dose.perSide)}</Text>
+                                    <Pressable
+                                        onPress={() => setHowTo(current)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`How to do ${current.name}`}
+                                        hitSlop={8}
+                                        style={({ pressed }) => [local.howTo, { opacity: pressed ? 0.6 : 1 }]}
+                                    >
+                                        <SymbolView name="play.circle.fill" size={18} tintColor={color} />
+                                        <Text style={[local.smallText, { color }]}>How to</Text>
+                                    </Pressable>
+                                </View>
 
                                 {hold ? (
                                     <Ring
@@ -615,6 +629,8 @@ function Workout({ id, data, fresh }: { id: Id<"sessions">; data: Data; fresh: b
                 <Countdown color={color} title={current?.name ?? "Your session"} onDone={() => setCounting(false)} />
             ) : null}
 
+            <HowToSheet exercise={howTo} onClose={() => setHowTo(null)} />
+
             <ExercisePicker
                 open={picking}
                 onClose={() => setPicking(false)}
@@ -716,6 +732,7 @@ const local = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
     },
+    howTo: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32, paddingHorizontal: space.sm },
     tabOn: { backgroundColor: "rgba(255,255,255,0.16)" },
     capsule: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, justifyContent: "center" },
     status: {

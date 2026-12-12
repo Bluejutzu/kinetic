@@ -9,18 +9,19 @@ import { Button, Card, T, styles } from "./ui";
 
 const results = {
     none: "You're on the latest version.",
-    failed: "Couldn't reach the update server. Check your connection and try again.",
+    failed: "Couldn't check for updates. Try again in a moment.",
     off: "Updates are off in development builds.",
     new: "",
 } as const;
 
 export function UpdateCard() {
-    const { currentlyRunning, isChecking, isDownloading, isUpdatePending } = Updates.useUpdates();
+    const { currentlyRunning, isChecking, isDownloading, isUpdatePending, checkError, downloadError } =
+        Updates.useUpdates();
     const [result, setResult] = useState<keyof typeof results | null>(null);
     const working = isChecking || isDownloading;
 
     const running = currentlyRunning.isEmbeddedLaunch
-        ? "The version that came with this install"
+        ? "Installed build"
         : currentlyRunning.createdAt
           ? `Update from ${when(currentlyRunning.createdAt.getTime())}`
           : "An over-the-air update";
@@ -35,10 +36,8 @@ export function UpdateCard() {
                 <T>{Constants.expoConfig?.version ?? "?"}</T>
             </View>
             <View style={styles.row}>
-                <T tone="ink2" style={styles.grow}>
-                    Running
-                </T>
-                <T style={{ flexShrink: 1, textAlign: "right" }}>{running}</T>
+                <T tone="ink2">Running</T>
+                <T style={[styles.grow, { textAlign: "right" }]}>{running}</T>
             </View>
             <T size="caption" tone="ink2">
                 Kinetic checks for fixes each time you open it and downloads them in the background. Nothing you logged
@@ -51,6 +50,11 @@ export function UpdateCard() {
                     {result && result !== "new" ? (
                         <T size="subhead" tone={result === "failed" ? "danger" : "ink2"}>
                             {results[result]}
+                        </T>
+                    ) : null}
+                    {result === "failed" && (checkError ?? downloadError) ? (
+                        <T size="caption" tone="ink3">
+                            {(checkError ?? downloadError)?.message}
                         </T>
                     ) : null}
                     <Button

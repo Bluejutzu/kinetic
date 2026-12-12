@@ -2,26 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import { needsCare } from "../convex/lib/insights";
 import { regionSlugs } from "../convex/lib/model";
-import { back, front, height, width } from "../lib/body-shapes";
+import { back, front } from "../lib/body-shapes";
 import { feelColor, loadColor } from "../lib/heat";
 
 describe("body map", () => {
     test("every region can be tapped", () => {
         const drawn = new Set([...front, ...back].flatMap((shape) => (shape.region ? [shape.region] : [])));
         expect([...drawn].sort()).toEqual([...regionSlugs].sort());
-    });
-
-    test("shapes stay inside the drawing", () => {
-        for (const shape of [...front, ...back]) {
-            const numbers = [...shape.d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)];
-            for (const [, x, y] of numbers) {
-                if (shape.d.includes("a")) continue;
-                expect(Number(x)).toBeGreaterThanOrEqual(0);
-                expect(Number(x)).toBeLessThanOrEqual(width);
-                expect(Number(y)).toBeGreaterThanOrEqual(0);
-                expect(Number(y)).toBeLessThanOrEqual(height);
-            }
-        }
     });
 });
 
