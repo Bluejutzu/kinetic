@@ -56,7 +56,3 @@ export const demos: Record<string, [ImageSourcePropType, ImageSourcePropType]> =
         require("../assets/demos/wall-calf-stretch/1.jpg"),
     ],
 };
-
-export function videoSearch(name: string) {
-    return `https://www.youtube.com/results?search_query=${encodeURIComponent(`How to do ${name} exercise`)}`;
-}

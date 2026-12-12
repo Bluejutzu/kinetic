@@ -3,8 +3,13 @@ import { describe, expect, test } from "bun:test";
 import { exercises } from "../convex/data/exercises";
 import { regions } from "../convex/data/regions";
 import { regionSlugs } from "../convex/lib/model";
+import { videos } from "../lib/videos";
 
 describe("seed data", () => {
+    test("every exercise has a video", () => {
+        for (const exercise of exercises) expect(videos[exercise.slug]?.id).toMatch(/^[\w-]{11}$/);
+    });
+
     test("has one region per slug", () => {
         expect(regions.map((r) => r.slug).sort()).toEqual([...regionSlugs].sort());
     });

@@ -1,5 +1,5 @@
 import { openBrowserAsync } from "expo-web-browser";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
     cancelAnimation,
@@ -11,14 +11,78 @@ import Animated, {
     withSequence,
     withTiming,
 } from "react-native-reanimated";
+import { WebView } from "react-native-webview";
 
-import { demos, videoSearch } from "../lib/demos";
+import { demos } from "../lib/demos";
+import { videos } from "../lib/videos";
 import { radius, space, useColors } from "../lib/theme";
 import { Icon, T, styles } from "./ui";
 
-export function Demo({ slug, name }: { slug: string; name: string }) {
+const embed = "https://www.youtube-nocookie.com/embed/";
+
+function Video({ id, channel, name }: { id: string; channel: string; name: string }) {
     const colors = useColors();
+    const [playing, setPlaying] = useState(false);
+    const watch = `https://www.youtube.com/watch?v=${id}`;
+
+    return (
+        <View style={{ gap: space.xs }}>
+            <View style={[local.player, { backgroundColor: colors.panel }]}>
+                {playing ? (
+                    <WebView
+                        source={{
+                            uri: `${embed}${id}?playsinline=1&autoplay=1&rel=0`,
+                            headers: { Referer: "https://com.bluejutzu.kinetic" },
+                        }}
+                        style={local.web}
+                        allowsInlineMediaPlayback
+                        allowsFullscreenVideo
+                        mediaPlaybackRequiresUserAction={false}
+                        onShouldStartLoadWithRequest={(request) => {
+                            if (!request.isTopFrame || request.url.startsWith(embed)) return true;
+                            void openBrowserAsync(request.url).catch(() => undefined);
+                            return false;
+                        }}
+                    />
+                ) : (
+                    <Pressable
+                        onPress={() => setPlaying(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Play a video on how to do ${name}`}
+                        style={({ pressed }) => [StyleSheet.absoluteFill, local.center, { opacity: pressed ? 0.8 : 1 }]}
+                    >
+                        <Image
+                            source={{ uri: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }}
+                            style={StyleSheet.absoluteFill}
+                            resizeMode="cover"
+                        />
+                        <View style={local.play}>
+                            <Icon name="play.fill" size={26} color="#ffffff" />
+                        </View>
+                    </Pressable>
+                )}
+            </View>
+            <View style={styles.row}>
+                <T size="caption" tone="ink3" style={styles.grow}>
+                    Video by {channel}
+                </T>
+                <Pressable
+                    accessibilityRole="link"
+                    hitSlop={10}
+                    onPress={() => void openBrowserAsync(watch).catch(() => undefined)}
+                >
+                    <T size="caption" tone="accent">
+                        Open in YouTube
+                    </T>
+                </Pressable>
+            </View>
+        </View>
+    );
+}
+
+export function Demo({ slug, name }: { slug: string; name: string }) {
     const frames = demos[slug];
+    const video = videos[slug];
     const reduceMotion = useReducedMotion();
     const finish = useSharedValue(0);
 
@@ -39,7 +103,8 @@ export function Demo({ slug, name }: { slug: string; name: string }) {
     const finishStyle = useAnimatedStyle(() => ({ opacity: finish.get() }));
 
     return (
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.md }}>
+            {video ? <Video id={video.id} channel={video.channel} name={name} /> : null}
             {frames ? (
                 reduceMotion ? (
                     <View style={styles.row}>
@@ -68,29 +133,27 @@ export function Demo({ slug, name }: { slug: string; name: string }) {
                     </View>
                 )
             ) : null}
-            <Pressable
-                accessibilityRole="link"
-                onPress={() => void openBrowserAsync(videoSearch(name)).catch(() => undefined)}
-                style={({ pressed }) => [local.video, { backgroundColor: colors.raised, opacity: pressed ? 0.7 : 1 }]}
-            >
-                <Icon name="play.rectangle.fill" size={20} color={colors.danger} />
-                <T size="headline" style={styles.grow}>
-                    Watch a video
-                </T>
-                <Icon name="arrow.up.right" size={14} color={colors.ink3} />
-            </Pressable>
         </View>
     );
 }
 
 const local = StyleSheet.create({
     frame: { width: "100%", aspectRatio: 1.5, borderRadius: radius.md, overflow: "hidden", borderCurve: "continuous" },
-    video: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space.md,
-        minHeight: 48,
-        paddingHorizontal: space.lg,
+    player: {
+        width: "100%",
+        aspectRatio: 16 / 9,
         borderRadius: radius.md,
+        overflow: "hidden",
+        borderCurve: "continuous",
+    },
+    web: { flex: 1, backgroundColor: "#000000" },
+    center: { alignItems: "center", justifyContent: "center" },
+    play: {
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: "rgba(0,0,0,0.6)",
+        alignItems: "center",
+        justifyContent: "center",
     },
 });
