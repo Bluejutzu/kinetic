@@ -3,11 +3,13 @@ import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { createCheckIns } from "./checkIns";
 import { requireUserId } from "./lib/auth";
+import { checkInRegions } from "./lib/followups";
 import { checkPlan, checkSet, text } from "./lib/checks";
 import { regionLoads } from "./lib/insights";
 import { limits, vPlanItem, type Target } from "./lib/model";
-import { exerciseBySlug, ownedSession, ownedTemplate, requireExercises } from "./lib/owned";
+import { exerciseBySlug, exerciseMap, ownedSession, ownedTemplate, requireExercises } from "./lib/owned";
 import { defaultItem } from "./lib/plan";
 
 async function findActive(ctx: QueryCtx | MutationCtx, userId: string) {
@@ -212,11 +214,14 @@ export const finish = mutation({
             await ctx.db.delete(sessionId);
             return { kept: false };
         }
-        const last = Math.max(...sets.map((s) => s.completedAt));
-        await ctx.db.patch(sessionId, {
-            endedAt: Math.max(last, Date.now()),
-            note: text(note, limits.note, "Note"),
-        });
+        const endedAt = Math.max(...sets.map((s) => s.completedAt), Date.now());
+        await ctx.db.patch(sessionId, { endedAt, note: text(note, limits.note, "Note") });
+        const exercises = await exerciseMap(
+            ctx,
+            sets.map((s) => s.exerciseSlug),
+        );
+        const targets = new Map([...exercises].map(([slug, e]) => [slug, e.targets]));
+        await createCheckIns(ctx, userId, sessionId, checkInRegions(regionLoads(sets, targets)), endedAt);
         return { kept: true };
     },
 });

@@ -12,12 +12,14 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { RouteError } from "../components/route-error";
 import { Empty, Loading, styles } from "../components/ui";
 import { UpdateBanner } from "../components/update-banner";
+import { setUpReminders } from "../lib/reminders";
 import { safely } from "../lib/safely";
 import { useColors, useScheme } from "../lib/theme";
 
 export { RouteError as ErrorBoundary };
 
 safely(() => maybeCompleteAuthSession());
+setUpReminders();
 
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
 const clerkKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -92,6 +94,7 @@ function Gate() {
                     <Stack.Screen name="template" />
                     <Stack.Screen name="region/[slug]" />
                     <Stack.Screen name="feel" options={{ presentation: "modal", title: "How it feels" }} />
+                    <Stack.Screen name="check-in" options={{ title: "Check-ins" }} />
                 </Stack.Protected>
                 <Stack.Protected guard={!isAuthenticated}>
                     <Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} />

@@ -6,10 +6,12 @@ import { BodyMap } from "../../components/body-map";
 import { Bar, Button, Card, Loading, Screen, T, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { checkInRegions } from "../../convex/lib/followups";
 import { day, minutes, regionName, report } from "../../lib/format";
 import { loadColor } from "../../lib/heat";
 import { leave } from "../../lib/nav";
 import { Gone } from "../../components/route-error";
+import { ReminderPrompt } from "../../components/reminder-prompt";
 
 export default function Summary() {
     const { id } = useLocalSearchParams<{ id: Id<"sessions"> }>();
@@ -22,10 +24,7 @@ export default function Summary() {
     if (data === null) return <Gone />;
     const { session, sets, exercises, loads } = data;
     const top = loads[0]?.load || 1;
-    const prompts = loads
-        .filter(({ load }) => load >= top * 0.25)
-        .slice(0, 5)
-        .map(({ region }) => region);
+    const prompts = checkInRegions(loads.map(({ region, load }) => [region, load]));
     const lastActivity = session.endedAt ?? Math.max(session.startedAt, ...sets.map((s) => s.completedAt));
     const names = new Map(exercises.map((e) => [e.slug, e.name]));
     const perExercise = [...new Set(sets.map((s) => s.exerciseSlug))].map((slug) => ({
@@ -97,7 +96,8 @@ export default function Summary() {
                     <Card>
                         <T size="title">How do they feel now?</T>
                         <T size="caption" tone="ink3">
-                            A quick log now gives later check-ins something to compare against.
+                            A quick log now gives the check-ins a day, 3 days and a week from now something to compare
+                            with.
                         </T>
                         {prompts.map((region) => {
                             const done = logged?.includes(region) ?? false;
@@ -118,6 +118,8 @@ export default function Summary() {
                         })}
                     </Card>
                 ) : null}
+
+                {session.endedAt !== undefined && prompts.length ? <ReminderPrompt /> : null}
 
                 <Card>
                     <T size="title">What you did</T>

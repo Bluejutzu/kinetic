@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Button, Card, Icon, Loading, Screen, T, Title, styles } from "../../components/ui";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { dueNow } from "../../convex/lib/followups";
 import { clock, regionName, report, target } from "../../lib/format";
 import { categorySymbols, numerals, radius, space, useCategoryColors, useColors } from "../../lib/theme";
 import { useHour, useNow } from "../../lib/use-now";
@@ -22,6 +23,9 @@ export default function Today() {
     const now = useNow(1000, Boolean(active));
     const hour = useHour();
     const suggestion = useQuery(api.insights.today, active ? "skip" : { now: hour });
+    const checkIns = useQuery(api.checkIns.list);
+    const minute = useNow(60_000);
+    const due = checkIns ? dueNow(checkIns.pending, minute) : [];
 
     useEffect(() => {
         if (active === null) endWorkout();
@@ -57,6 +61,29 @@ export default function Today() {
     return (
         <Screen>
             <Title note={today}>Today</Title>
+
+            {due.length ? (
+                <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push("/check-in")}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+                >
+                    <Card>
+                        <View style={styles.row}>
+                            <Icon name="bell.badge.fill" size={22} color={colors.accent} />
+                            <View style={styles.grow}>
+                                <T size="caption" tone="accent" weight="700">
+                                    {due.length === 1 ? "CHECK-IN DUE" : `${due.length} CHECK-INS DUE`}
+                                </T>
+                                <T size="headline">
+                                    How do your {due.map((d) => regionName(d.region).toLowerCase()).join(", ")} feel?
+                                </T>
+                            </View>
+                            <Icon name="chevron.right" size={14} color={colors.ink3} />
+                        </View>
+                    </Card>
+                </Pressable>
+            ) : null}
 
             {active ? (
                 <Card style={local.hero}>

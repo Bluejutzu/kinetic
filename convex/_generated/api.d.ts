@@ -9,6 +9,7 @@
  */
 
 import type * as body from "../body.js";
+import type * as checkIns from "../checkIns.js";
 import type * as data_exercises from "../data/exercises.js";
 import type * as data_regions from "../data/regions.js";
 import type * as feelings from "../feelings.js";
@@ -16,6 +17,7 @@ import type * as insights from "../insights.js";
 import type * as lib_activity from "../lib/activity.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_checks from "../lib/checks.js";
+import type * as lib_followups from "../lib/followups.js";
 import type * as lib_insights from "../lib/insights.js";
 import type * as lib_model from "../lib/model.js";
 import type * as lib_owned from "../lib/owned.js";
@@ -35,6 +37,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   body: typeof body;
+  checkIns: typeof checkIns;
   "data/exercises": typeof data_exercises;
   "data/regions": typeof data_regions;
   feelings: typeof feelings;
@@ -42,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   "lib/activity": typeof lib_activity;
   "lib/auth": typeof lib_auth;
   "lib/checks": typeof lib_checks;
+  "lib/followups": typeof lib_followups;
   "lib/insights": typeof lib_insights;
   "lib/model": typeof lib_model;
   "lib/owned": typeof lib_owned;

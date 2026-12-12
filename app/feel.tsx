@@ -1,4 +1,4 @@
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import * as Haptics from "expo-haptics";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -10,7 +10,8 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { needsCare } from "../convex/lib/insights";
 import { feelingTags, limits, regionSlugs, type FeelingTag, type RegionSlug } from "../convex/lib/model";
-import { careNote, disclaimer, regionName, report, tagLabels } from "../lib/format";
+import { checkInLabels } from "../convex/lib/followups";
+import { careNote, day, disclaimer, regionName, report, tagLabels } from "../lib/format";
 import { leave } from "../lib/nav";
 import { radius, space, useColors } from "../lib/theme";
 
@@ -19,7 +20,8 @@ function isRegion(value: string | undefined): value is RegionSlug {
 }
 
 export default function Feel() {
-    const params = useLocalSearchParams<{ region?: string; sessionId?: Id<"sessions"> }>();
+    const params = useLocalSearchParams<{ region?: string; sessionId?: Id<"sessions">; checkInId?: Id<"checkIns"> }>();
+    const checkIn = useQuery(api.checkIns.one, params.checkInId ? { checkInId: params.checkInId } : "skip");
     const colors = useColors();
     const log = useMutation(api.feelings.log);
     const [region, setRegion] = useState<RegionSlug | null>(isRegion(params.region) ? params.region : null);
@@ -46,7 +48,8 @@ export default function Feel() {
                 strength,
                 tags,
                 note: note.trim() || undefined,
-                sessionId: params.sessionId,
+                sessionId: params.checkInId ? undefined : params.sessionId,
+                checkInId: checkIn?.status === "pending" ? checkIn._id : undefined,
             });
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
             if (result.care) {
@@ -68,6 +71,25 @@ export default function Feel() {
                 <T size="caption" tone="ink3">
                     {disclaimer}
                 </T>
+
+                {checkIn ? (
+                    <Card>
+                        <T size="headline">
+                            {checkInLabels[checkIn.offset]} after{" "}
+                            {checkIn.trainedAt ? `your session on ${day(checkIn.trainedAt)}` : "your session"}
+                        </T>
+                        <T size="subhead" tone="ink2">
+                            {checkIn.baseline
+                                ? `Right after you logged pain ${checkIn.baseline.pain}, tension ${checkIn.baseline.tension} and strength ${checkIn.baseline.strength}.`
+                                : "Log how it feels now. Next time, a log right after the session gives this something to compare with."}
+                        </T>
+                        {checkIn.status !== "pending" ? (
+                            <T size="subhead" tone="warn">
+                                This check-in is already closed. Saving logs a normal entry instead.
+                            </T>
+                        ) : null}
+                    </Card>
+                ) : null}
 
                 {!isRegion(params.region) ? (
                     <Card>

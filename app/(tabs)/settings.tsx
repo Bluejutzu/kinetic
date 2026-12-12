@@ -9,6 +9,7 @@ import { api } from "../../convex/_generated/api";
 import { equipmentKinds, type Equipment } from "../../convex/lib/model";
 import { equipmentLabels, report } from "../../lib/format";
 import { probeHealthKit, type ProbeResult } from "../../lib/health/probe";
+import { clearReminders } from "../../lib/reminders";
 
 function healthMessage(probe: ProbeResult) {
     if (probe.ok) return probe.detail;
@@ -89,7 +90,15 @@ export default function Settings() {
 
             <UpdateCard />
 
-            <Button label="Sign out" kind="danger" onPress={() => void signOut().catch(report)} />
+            <Button
+                label="Sign out"
+                kind="danger"
+                onPress={() =>
+                    void clearReminders()
+                        .then(() => signOut())
+                        .catch(report)
+                }
+            />
 
             <T size="caption" tone="ink3" style={{ textAlign: "center", paddingHorizontal: 8 }}>
                 Kinetic is a personal training log, not a medical device, and can't diagnose anything. If something

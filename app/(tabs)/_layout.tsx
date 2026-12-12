@@ -4,6 +4,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { RouteError } from "../../components/route-error";
 import { SessionAccessory } from "../../components/session-accessory";
 import { api } from "../../convex/_generated/api";
+import { useReminders } from "../../lib/reminders";
 import { useColors } from "../../lib/theme";
 
 export { RouteError as ErrorBoundary };
@@ -11,6 +12,7 @@ export { RouteError as ErrorBoundary };
 export default function TabsLayout() {
     const colors = useColors();
     const active = useQuery(api.sessions.active);
+    useReminders();
     return (
         <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
             <NativeTabs.Trigger name="index">
